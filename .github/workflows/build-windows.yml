@@ -23,7 +23,6 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-          cache: pip
 
       - name: UTF-8 ayarla
         shell: pwsh
@@ -39,9 +38,16 @@ jobs:
       - name: REX modelini egit
         run: python model/train.py
 
+      - name: Masaustu dosyasini kontrol et
+        shell: pwsh
+        run: |
+          if (!(Test-Path "model/desktop.py")) {
+            throw "model/desktop.py bulunamadi! Once masaustu uygulamasini eklemeliyiz."
+          }
+
       - name: Masaustu uygulamasini paketle
         run: |
-          pyinstaller --noconfirm --clean --onedir --windowed --name REX --add-data "artifacts;artifacts" --collect-all torch --hidden-import chat model/desktop.py
+          pyinstaller --noconfirm --clean --onedir --windowed --name REX --add-data "artifacts;artifacts" --collect-all torch --hidden-import chat --paths model model/desktop.py
 
       - name: Inno Setup kur
         shell: pwsh
