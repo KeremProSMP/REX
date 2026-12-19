@@ -3,6 +3,9 @@ name: REX Windows Installer
 
 on:
   workflow_dispatch:
+  push:
+    tags:
+      - "v*"
 
 permissions:
   contents: read
@@ -20,23 +23,32 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: pip
 
-      - name: Python paketlerini kur
+      - name: UTF-8 ayarla
+        shell: pwsh
+        run: |
+          "PYTHONUTF8=1" >> $env:GITHUB_ENV
+          "PYTHONIOENCODING=utf-8" >> $env:GITHUB_ENV
+
+      - name: Gerekli kutuphaneleri kur
         run: |
           python -m pip install --upgrade pip
-          python -m pip install numpy torch pyinstaller
+          python -m pip install --no-cache-dir numpy torch pyinstaller
 
-      - name: REX modelini eğit
+      - name: REX modelini egit
         run: python model/train.py
 
-      - name: REX uygulamasını EXE yap
+      - name: Masaustu uygulamasini paketle
         run: |
           pyinstaller --noconfirm --clean --onedir --windowed --name REX --add-data "artifacts;artifacts" --collect-all torch --hidden-import chat model/desktop.py
 
       - name: Inno Setup kur
-        run: choco install innosetup --yes --no-progress
+        shell: pwsh
+        run: |
+          choco install innosetup --yes --no-progress
 
-      - name: Kurulum dosyası ayarlarını oluştur
+      - name: Kurulum dosyasini hazirla
         shell: pwsh
         run: |
           @'
@@ -48,29 +60,41 @@ jobs:
           DefaultGroupName=REX AI
           OutputDir=installer
           OutputBaseFilename=REX-Setup
-          SetupIconFile=
           Compression=lzma
           SolidCompression=yes
-          WizardStyle=modern
-          Uninstallable=yes
+          ArchitecturesInstallIn64BitMode=x64
+          UninstallDisplayIcon={app}\REX.exe
 
           [Files]
-          Source: "dist\REX\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs
+          Source: "dist\REX\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
           [Icons]
           Name: "{group}\REX AI"; Filename: "{app}\REX.exe"
-          Name: "{autodesktop}\REX AI"; Filename: "{app}\REX.exe"
+          Name: "{commondesktop}\REX AI"; Filename: "{app}\REX.exe"; Tasks: desktopicon
+
+          [Tasks]
+          Name: "desktopicon"; Description: "Masaustune kisayol olustur"; GroupDescription: "Ek kisayollar:"
 
           [Run]
-          Filename: "{app}\REX.exe"; Description: "REX AI uygulamasını başlat"; Flags: postinstall nowait
-          '@ | Set-Content installer.iss -Encoding ASCII
+          Filename: "{app}\REX.exe"; Description: "REX AI uygulamasini baslat"; Flags: postinstall nowait skipifsilent
+          '@ | Set-Content -Path installer.iss -Encoding ASCII
 
-      - name: Windows kurulum dosyasını oluştur
+      - name: Windows kurulum EXE dosyasini olustur
+        shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force installer
-          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) {
+            $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+          }
+          if (!(Test-Path $iscc)) {
+            throw "Inno Setup bulunamadi!"
+          }
+          & $iscc installer.iss
+          if ($LASTEXITCODE -ne 0) {
+            throw "Kurulum dosyasi olusturulamadi!"
+          }
 
-      - name: Kurulum dosyasını yükle
+      - name: REX kurulum dosyasini yukle
         uses: actions/upload-artifact@v4
         with:
           name: REX-Windows-Installer
