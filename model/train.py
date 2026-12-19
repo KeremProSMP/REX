@@ -1,17 +1,20 @@
 
 import json
 import random
+import sys
 from pathlib import Path
 
 import torch
 import torch.nn as nn
 from torch.nn import functional as F
 
-# Sabit rastgelelik
+# Windows terminalinde UTF-8
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 random.seed(42)
 torch.manual_seed(42)
 
-# Klasorler
 ROOT = Path(__file__).resolve().parent.parent
 DATA_FILE = ROOT / "data" / "train.txt"
 OUTPUT_DIR = ROOT / "artifacts"
@@ -19,7 +22,7 @@ OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 
-# Egitim ayarlari
+# Eğitim ayarları
 BATCH_SIZE = 16
 BLOCK_SIZE = 96
 MAX_STEPS = 500
@@ -36,18 +39,14 @@ print("       REX AI EGITIMI")
 print("================================")
 print("Cihaz:", DEVICE)
 
-# Egitim verisini oku
 if not DATA_FILE.exists():
     raise FileNotFoundError("data/train.txt bulunamadi!")
 
 text = DATA_FILE.read_text(encoding="utf-8")
 
 if len(text) < BLOCK_SIZE * 2:
-    raise ValueError(
-        "Egitim verisi cok kisa! data/train.txt dosyasina daha fazla metin ekle."
-    )
+    raise ValueError("Egitim verisi cok kisa!")
 
-# Karakter tabanli tokenizer
 chars = sorted(set(text))
 vocab_size = len(chars)
 
@@ -59,20 +58,22 @@ encoded = torch.tensor(
     dtype=torch.long
 )
 
+# Veri bölme: iki bölüm de yeterli uzunlukta olmalı.
 split = int(len(encoded) * 0.9)
+
+if split <= BLOCK_SIZE + 1 or len(encoded) - split <= BLOCK_SIZE + 1:
+    raise ValueError(
+        "Egitim ve dogrulama verisi yetersiz. "
+        "data/train.txt dosyasina daha fazla metin ekle."
+    )
+
 train_data = encoded[:split]
 val_data = encoded[split:]
 
-if len(train_data) <= BLOCK_SIZE + 1:
-    raise ValueError("Egitim verisi yetersiz!")
 
 def get_batch(data):
     max_start = len(data) - BLOCK_SIZE - 1
-    starts = torch.randint(
-        0,
-        max_start + 1,
-        (BATCH_SIZE,)
-    )
+    starts = torch.randint(0, max_start + 1, (BATCH_SIZE,))
 
     x = torch.stack([
         data[i:i + BLOCK_SIZE] for i in starts
@@ -85,7 +86,6 @@ def get_batch(data):
     return x.to(DEVICE), y.to(DEVICE)
 
 
-# Dikkat mekanizmasi
 class Head(nn.Module):
     def __init__(self, head_size):
         super().__init__()
@@ -109,15 +109,14 @@ class Head(nn.Module):
         v = self.value(x)
 
         scores = q @ k.transpose(-2, -1)
-        scores = scores * (k.shape[-1] ** -0.5)
+        scores *= k.shape[-1] ** -0.5
 
         scores = scores.masked_fill(
             self.mask[:length, :length] == 0,
             float("-inf")
         )
 
-        weights = F.softmax(scores, dim=-1)
-        weights = self.dropout(weights)
+        weights = self.dropout(F.softmax(scores, dim=-1))
 
         return weights @ v
 
@@ -144,7 +143,6 @@ class MultiHeadAttention(nn.Module):
         return self.dropout(self.projection(result))
 
 
-# Bilgi isleme katmani
 class FeedForward(nn.Module):
     def __init__(self):
         super().__init__()
@@ -160,7 +158,6 @@ class FeedForward(nn.Module):
         return self.net(x)
 
 
-# Transformer blogu
 class Block(nn.Module):
     def __init__(self):
         super().__init__()
@@ -173,24 +170,15 @@ class Block(nn.Module):
 
     def forward(self, x):
         x = x + self.attention(self.norm1(x))
-        x = x + self.feed_forward(self.norm2(x))
-        return x
+        return x + self.feed_forward(self.norm2(x))
 
 
-# REX modeli
 class REXTransformer(nn.Module):
     def __init__(self):
         super().__init__()
 
-        self.token_embedding = nn.Embedding(
-            vocab_size,
-            EMBED_DIM
-        )
-
-        self.position_embedding = nn.Embedding(
-            BLOCK_SIZE,
-            EMBED_DIM
-        )
+        self.token_embedding = nn.Embedding(vocab_size, EMBED_DIM)
+        self.position_embedding = nn.Embedding(BLOCK_SIZE, EMBED_DIM)
 
         self.blocks = nn.Sequential(
             *[Block() for _ in range(NUM_LAYERS)]
@@ -202,10 +190,7 @@ class REXTransformer(nn.Module):
     def forward(self, idx, targets=None):
         _, length = idx.shape
 
-        positions = torch.arange(
-            length,
-            device=idx.device
-        )
+        positions = torch.arange(length, device=idx.device)
 
         x = (
             self.token_embedding(idx)
@@ -213,9 +198,8 @@ class REXTransformer(nn.Module):
         )
 
         x = self.blocks(x)
-        x = self.final_norm(x)
+        logits = self.output(self.final_norm(x))
 
-        logits = self.output(x)
         loss = None
 
         if targets is not None:
@@ -232,27 +216,19 @@ class REXTransformer(nn.Module):
 
         for _ in range(max_new_tokens):
             idx_crop = idx[:, -BLOCK_SIZE:]
-
             logits, _ = self(idx_crop)
-            logits = logits[:, -1, :]
 
-            probabilities = F.softmax(logits, dim=-1)
-
-            next_token = torch.multinomial(
-                probabilities,
-                num_samples=1
+            probabilities = F.softmax(
+                logits[:, -1, :],
+                dim=-1
             )
 
-            idx = torch.cat(
-                (idx, next_token),
-                dim=1
-            )
+            next_token = torch.multinomial(probabilities, 1)
+            idx = torch.cat((idx, next_token), dim=1)
 
-        self.train()
         return idx
 
 
-# Modeli olustur
 model = REXTransformer().to(DEVICE)
 
 optimizer = torch.optim.AdamW(
@@ -267,6 +243,7 @@ print(
 )
 
 
+@torch.no_grad()
 def estimate_loss():
     model.eval()
     results = {}
@@ -275,10 +252,6 @@ def estimate_loss():
         ("train", train_data),
         ("val", val_data)
     ]:
-        if len(data) <= BLOCK_SIZE + 1:
-            results[name] = float("nan")
-            continue
-
         losses = []
 
         for _ in range(5):
@@ -292,7 +265,7 @@ def estimate_loss():
     return results
 
 
-# EGITIM DONGUSU
+# Eğitim
 for step in range(MAX_STEPS):
 
     if step % EVAL_INTERVAL == 0:
@@ -315,7 +288,7 @@ for step in range(MAX_STEPS):
 
 print("REX egitimi tamamlandi!")
 
-# Ornek metin uret
+# Örnek üretim
 model.eval()
 
 start = torch.zeros(
@@ -324,20 +297,16 @@ start = torch.zeros(
     device=DEVICE
 )
 
-sample = model.generate(
-    start,
-    max_new_tokens=300
-)
+sample = model.generate(start, max_new_tokens=300)
 
 generated = "".join(
-    itos[int(i)]
-    for i in sample[0].cpu()
+    itos[int(i)] for i in sample[0].cpu()
 )
 
 print("\nREX ORNEK CIKTISI:\n")
 print(generated)
 
-# Modeli kaydet
+# Model kaydı
 torch.save(
     {
         "model_state_dict": model.state_dict(),
