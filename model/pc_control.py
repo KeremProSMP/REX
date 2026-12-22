@@ -44,20 +44,27 @@ def find_action(message):
         "not defterini ac": "not defteri",
         "not defteri ac": "not defteri",
         "notepad ac": "not defteri",
+        "not defterini baslat": "not defteri",
+        "yazi yazma programini ac": "not defteri",
 
         "hesap makinesini ac": "hesap makinesi",
         "hesap makinesi ac": "hesap makinesi",
         "calculator ac": "hesap makinesi",
+        "hesap makinesini baslat": "hesap makinesi",
 
         "dosya gezginini ac": "dosya gezgini",
         "dosya gezgini ac": "dosya gezgini",
         "explorer ac": "dosya gezgini",
+        "dosyalarimi goster": "dosya gezgini",
+        "dosyalarimi ac": "dosya gezgini",
 
         "paint ac": "paint",
+        "resim cizme programini ac": "paint",
 
         "gorev yoneticisini ac": "gorev yoneticisi",
         "gorev yoneticisi ac": "gorev yoneticisi",
         "task manager ac": "gorev yoneticisi",
+        "gorev yoneticisini goster": "gorev yoneticisi",
 
         "denetim masasini ac": "denetim masasi",
         "denetim masasi ac": "denetim masasi",
@@ -70,8 +77,12 @@ def find_action(message):
         "youtube'u ac": "open_youtube",
         "tarayiciyi ac": "open_browser",
         "internet tarayicisini ac": "open_browser",
+        "interneti ac": "open_browser",
+        "web tarayicisini baslat": "open_browser",
         "bilgisayari kilitle": "lock_pc",
         "ekrani kilitle": "lock_pc",
+        "oturumu kilitle": "lock_pc",
+        "windowsu kilitle": "lock_pc",
     }
 
     for phrase in sorted(command_phrases, key=len, reverse=True):
