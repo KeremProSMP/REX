@@ -106,7 +106,6 @@ jobs:
           Name: "{group}\REX AI"; Filename: "{app}\REX.exe"
           Name: "{autodesktop}\REX AI"; Filename: "{app}\REX.exe"
           Name: "{group}\REX Turkce Ses Modelini Kur"; Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\scripts\install-voice-model.ps1"""
-          Name: "{group}\REX Turkce Ses Modelini Kur"; Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\scripts\install-voice-model.ps1"""
 
           [Run]
           Filename: "{app}\REX.exe"; Description: "REX AI uygulamasini baslat"; Flags: postinstall nowait skipifsilent
