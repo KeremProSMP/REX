@@ -54,6 +54,10 @@ jobs:
             --add-data "data;data" `
             --hidden-import chat `
             --hidden-import pc_control `
+            --hidden-import voice `
+            --collect-all vosk `
+            --collect-all sounddevice `
+            --collect-all pyttsx3 `
             --paths model `
             model/desktop.py
 
