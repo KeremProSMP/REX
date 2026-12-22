@@ -23,50 +23,18 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Python paketlerini yukle
+      - name: Paketleri yukle
         shell: pwsh
         run: |
           python -m pip install --upgrade pip
-          python -m pip install torch numpy pyinstaller
+          python -m pip install pyinstaller
 
-      - name: REX modelini egit
+      - name: REX bilgi tabanini ve komutlarini test et
         shell: pwsh
         run: |
-          python model/train.py
-
-      - name: Model dosyalarini kontrol et
-        shell: pwsh
-        run: |
-          if (!(Test-Path "artifacts/rex-tiny-transformer.pt")) {
-            throw "Model olusturulamadi!"
-          }
-
-          if (!(Test-Path "artifacts/vocab.json")) {
-            throw "Vocab dosyasi olusturulamadi!"
-          }
-
-          $model = Get-Item "artifacts/rex-tiny-transformer.pt"
-
-          if ($model.Length -lt 1000) {
-            throw "Model dosyasi gecersiz!"
-          }
-
-          Write-Host "Model boyutu: $($model.Length) byte"
-
-      - name: Masaustu uygulamasini kontrol et
-        shell: pwsh
-        run: |
-          if (!(Test-Path "model/desktop.py")) {
-            throw "model/desktop.py bulunamadi!"
-          }
-
-          if (!(Test-Path "model/chat.py")) {
-            throw "model/chat.py bulunamadi!"
-          }
-
-          if (!(Test-Path "model/pc_control.py")) {
-            throw "model/pc_control.py bulunamadi!"
-          }
+          $env:PYTHONPATH = "model"
+          python -c "from chat import load_rex, generate_answer; kb, s, i = load_rex(); a = generate_answer(kb, s, i, 'Python nedir?'); print(a); assert 'programlama dili' in a.lower()"
+          python -c "from pc_control import find_action; assert find_action('Not defterini ac') == 'not defteri'; print('PC kontrol testi basarili')"
 
       - name: REX EXE olustur
         shell: pwsh
@@ -78,8 +46,7 @@ jobs:
             --windowed `
             --name REX `
             --contents-directory "." `
-            --add-data "artifacts;artifacts" `
-            --collect-all torch `
+            --add-data "data;data" `
             --hidden-import chat `
             --hidden-import pc_control `
             --paths model `
@@ -89,15 +56,11 @@ jobs:
             throw "REX.exe olusturulamadi!"
           }
 
-          if (!(Test-Path "dist/REX/artifacts/rex-tiny-transformer.pt")) {
-            throw "Model EXE klasorune eklenemedi!"
+          if (!(Test-Path "dist/REX/data/train.txt")) {
+            throw "REX bilgi dosyasi pakete eklenemedi!"
           }
 
-          if (!(Test-Path "dist/REX/artifacts/vocab.json")) {
-            throw "Vocab EXE klasorune eklenemedi!"
-          }
-
-          Write-Host "REX ve model dosyalari hazir!"
+          Write-Host "REX 2.3 uygulamasi hazir!"
 
       - name: Inno Setup kur
         shell: pwsh
@@ -113,7 +76,7 @@ jobs:
           [Setup]
           AppId={{A2B7C9D1-REX-2026-0001}}
           AppName=REX AI
-          AppVersion=2.2.0
+          AppVersion=2.3.0
           AppPublisher=KeremProSMP
           DefaultDirName={autopf}\REX
           DefaultGroupName=REX AI
@@ -150,7 +113,7 @@ jobs:
             throw "Kurulum dosyasi olusturulamadi!"
           }
 
-          Write-Host "REX AI 2.1.0 kurulumu basariyla olusturuldu!"
+          Write-Host "REX AI 2.3 kurulumu basariyla olusturuldu!"
 
       - name: REX Windows Installer yukle
         uses: actions/upload-artifact@v4
