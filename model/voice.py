@@ -1,10 +1,24 @@
 """REX Turkish offline streaming speech recognition."""
-import os, queue, threading, time
+import os, queue, threading, time, sys
 from pathlib import Path
 APP_NAME = "REX"
 _model_lock = threading.Lock()
 _speech_lock = threading.Lock()
 _streaming_engine = None
+_null_streams = []
+
+def _ensure_console_streams():
+    """PyInstaller --windowed sets stdout/stderr to None; native audio runtimes may call .write()."""
+    global _null_streams
+    if sys.stdout is None:
+        stream = open(os.devnull, "w", encoding="utf-8")
+        _null_streams.append(stream)
+        sys.stdout = stream
+    if sys.stderr is None:
+        stream = open(os.devnull, "w", encoding="utf-8")
+        _null_streams.append(stream)
+        sys.stderr = stream
+
 
 def _prepare_model_cache():
     cache = Path(os.environ.get("APPDATA", Path.home())) / APP_NAME / "models" / "huggingface"
@@ -24,6 +38,7 @@ def _get_streaming_engine():
     if _streaming_engine is not None: return _streaming_engine
     with _model_lock:
         if _streaming_engine is not None: return _streaming_engine
+        _ensure_console_streams()
         _prepare_model_cache()
         missing = check_voice_dependencies()
         if missing: raise RuntimeError("Türkçe ses paketleri eksik: " + ", ".join(missing) + ". REX'in güncel kurulumunu yükle.")
