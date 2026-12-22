@@ -64,6 +64,15 @@ def find_action(message):
 
         "ayarlari ac": "ayarlar",
         "windows ayarlarini ac": "ayarlar",
+        "google ac": "open_google",
+        "google'i ac": "open_google",
+        "youtube ac": "open_youtube",
+        "youtube'u ac": "open_youtube",
+        "tarayiciyi ac": "open_browser",
+        "internet tarayicisini ac": "open_browser",
+        "bilgisayari kilitle": "lock_pc",
+        "ekrani kilitle": "lock_pc",
+        "ekrani kilitle": "lock_pc",
     }
 
     for phrase in sorted(command_phrases, key=len, reverse=True):
@@ -155,6 +164,10 @@ def describe_action(action):
         "gorev yoneticisi": "Gorev Yoneticisi'ni acmam isteniyor.",
         "denetim masasi": "Denetim Masasi'ni acmam isteniyor.",
         "ayarlar": "Windows Ayarlari'ni acmam isteniyor.",
+        "open_google": "Google ana sayfasini acmam isteniyor.",
+        "open_youtube": "YouTube ana sayfasini acmam isteniyor.",
+        "open_browser": "Varsayilan internet tarayicisini acmam isteniyor.",
+        "lock_pc": "Windows oturumunu kilitlemem isteniyor.",
     }
 
     return descriptions.get(action, "Bu uygulamayi acmam isteniyor.")
@@ -203,9 +216,27 @@ def run_action(action):
     if action == "ayarlar":
         if os.name != "nt":
             return "Windows Ayarlari yalnizca Windows'ta acilabilir."
-
         os.startfile("ms-settings:")
         return "Windows Ayarlari acildi."
+
+    if action == "open_google":
+        webbrowser.open_new_tab("https://www.google.com")
+        return "Google acildi."
+
+    if action == "open_youtube":
+        webbrowser.open_new_tab("https://www.youtube.com")
+        return "YouTube acildi."
+
+    if action == "open_browser":
+        webbrowser.open_new_tab("https://www.google.com")
+        return "Varsayilan tarayici acildi."
+
+    if action == "lock_pc":
+        if os.name != "nt":
+            return "Ekran kilitleme yalnizca Windows'ta destekleniyor."
+        import ctypes
+        ctypes.windll.user32.LockWorkStation()
+        return "Windows oturumu kilitlendi."
 
     command = APP_COMMANDS.get(action)
 
