@@ -117,6 +117,7 @@ def find_action(message):
         r"google(?:'da| da)?\s+(.+?)\s+(?:ara|arastir)",
         r"youtube(?:'da| da)?\s+(.+?)\s+(?:ara|arastir)",
         r"youtube(?:'da| da)?\s+(?:ara|arastir)\s+(.+)",
+        r"(?:internette|internetten|webde)\\s+(.+?)\\s+(?:bul|ara|arastir)",
     ]
 
     for index, pattern in enumerate(search_patterns):
