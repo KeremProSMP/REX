@@ -29,14 +29,12 @@ def _get_streaming_engine():
         if missing: raise RuntimeError("Türkçe ses paketleri eksik: " + ", ".join(missing) + ". REX'in güncel kurulumunu yükle.")
         try:
             import mihu_stt
-            # İlk kullanımda yaklaşık 68 MB model iner; sonraki açılışlarda yerel önbellekten yüklenir.
             _streaming_engine = mihu_stt.StreamingSTT(itn=True)
         except Exception as exc:
             raise RuntimeError("Türkçe ses motoru başlatılamadı. İlk kullanımda internet bağlantısı gerekir. Ayrıntı: " + str(exc)) from exc
     return _streaming_engine
 
 def listen_once(timeout_seconds=20, model=None, stop_event=None):
-    """Mikrofonu 100 ms'lik parçalarla dinler ve tamamlanan Türkçe cümleyi döndürür."""
     import sounddevice as sd
     engine = _get_streaming_engine()
     audio_queue = queue.Queue(maxsize=80)
@@ -70,13 +68,17 @@ def speak(text):
     engine.say(str(text))
     engine.runAndWait()
 
-def _safe_speak(text):
+def _safe_speak(text, on_done=None):
     try:
         with _speech_lock: speak(text)
     except Exception: pass
+    finally:
+        if on_done:
+            try: on_done()
+            except Exception: pass
 
-def speak_async(text):
-    threading.Thread(target=_safe_speak, args=(text,), daemon=True).start()
+def speak_async(text, on_done=None):
+    threading.Thread(target=_safe_speak, args=(text,on_done), daemon=True).start()
 
 class VoiceAssistant:
     """Tek komut veya kullanıcı durdurana kadar sürekli dinleme."""
@@ -87,8 +89,13 @@ class VoiceAssistant:
         self._busy = False
         self._continuous = False
         self._stop_event = threading.Event()
+        self._pause_event = threading.Event()
     @property
     def is_continuous(self): return self._continuous
+    def pause_continuous(self):
+        if self._continuous: self._pause_event.set()
+    def resume_continuous(self):
+        self._pause_event.clear()
     def listen_async(self):
         with self._lock:
             if self._busy: return False
@@ -108,25 +115,29 @@ class VoiceAssistant:
             self._busy = True
             self._continuous = True
             self._stop_event.clear()
+            self._pause_event.clear()
         def worker():
             try:
                 _get_streaming_engine()
                 self.on_state(True)
                 while not self._stop_event.is_set():
-                    with _speech_lock: pass
+                    while self._pause_event.is_set() and not self._stop_event.wait(0.1): pass
                     if self._stop_event.is_set(): break
                     try: text = listen_once(timeout_seconds=20, stop_event=self._stop_event)
                     except TimeoutError: continue
-                    if text and not self._stop_event.is_set(): self.on_text(text)
+                    if text and not self._stop_event.is_set():
+                        self.on_text(text)
             except Exception as exc: self.on_error(str(exc))
             finally:
                 with self._lock:
                     self._continuous = False
                     self._busy = False
+                self._pause_event.clear()
                 self.on_state(False)
         threading.Thread(target=worker, daemon=True).start()
         return True
     def stop_continuous(self):
         if not self._continuous: return False
         self._stop_event.set()
+        self._pause_event.clear()
         return True
