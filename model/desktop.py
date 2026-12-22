@@ -1,19 +1,20 @@
-
 import threading
 import tkinter as tk
 from tkinter import scrolledtext, messagebox
 
 from chat import load_rex, generate_answer
 from pc_control import find_action, run_action, describe_action
+from voice import VoiceAssistant, speak_async
 
 knowledge = None
 stoi = {}
 itos = {}
-
 root = None
 chat_box = None
 message_entry = None
 send_button = None
+voice_button = None
+voice_assistant = None
 
 
 def add_message(sender, message):
@@ -26,15 +27,17 @@ def add_message(sender, message):
 def enable_send():
     if root is None or not root.winfo_exists():
         return
-
     send_button.configure(state="normal")
     message_entry.configure(state="normal")
+    voice_button.configure(state="normal")
     message_entry.focus()
 
 
 def execute_pc_action(action):
     try:
-        add_message("REX", run_action(action))
+        result = run_action(action)
+        add_message("REX", result)
+        speak_async(result)
     except Exception as error:
         add_message("HATA", str(error))
     finally:
@@ -47,16 +50,18 @@ def request_pc_permission(action):
         describe_action(action)
         + "\n\nBu islemi gerceklestirmeme izin veriyor musun?"
     )
-
     if approved:
         execute_pc_action(action)
     else:
-        add_message("REX", "Islem iptal edildi. Izinsiz islem yapmam.")
+        message = "Islem iptal edildi. Izinsiz islem yapmam."
+        add_message("REX", message)
+        speak_async(message)
         enable_send()
 
 
 def show_answer(answer):
     add_message("REX", answer)
+    speak_async(answer)
     enable_send()
 
 
@@ -68,57 +73,66 @@ def show_error(error_text):
 def generate_reply(prompt):
     try:
         action = find_action(prompt)
-
         if action is not None:
-            root.after(
-                0,
-                lambda selected=action: request_pc_permission(selected)
-            )
+            root.after(0, lambda selected=action: request_pc_permission(selected))
             return
-
         answer = generate_answer(knowledge, stoi, itos, prompt)
-
-        root.after(
-            0,
-            lambda result=answer: show_answer(result)
-        )
-
+        root.after(0, lambda result=answer: show_answer(result))
     except Exception as error:
-        root.after(
-            0,
-            lambda result=str(error): show_error(result)
-        )
+        root.after(0, lambda result=str(error): show_error(result))
 
 
 def send_message(event=None):
     prompt = message_entry.get().strip()
-
     if not prompt:
         return
-
     message_entry.delete(0, tk.END)
     add_message("Sen", prompt)
+    send_button.configure(state="disabled")
+    voice_button.configure(state="disabled")
+    message_entry.configure(state="disabled")
+    threading.Thread(target=generate_reply, args=(prompt,), daemon=True).start()
 
+
+def voice_text_received(text):
+    def deliver():
+        if not root.winfo_exists():
+            return
+        add_message("Mikrofon", text)
+        message_entry.delete(0, tk.END)
+        message_entry.insert(0, text)
+        enable_send()
+        send_message()
+    root.after(0, deliver)
+
+
+def voice_error_received(error_text):
+    def deliver():
+        if not root.winfo_exists():
+            return
+        add_message("SES HATASI", error_text)
+        enable_send()
+    root.after(0, deliver)
+
+
+def start_voice_command():
+    voice_button.configure(state="disabled", text="DINLENIYOR...")
     send_button.configure(state="disabled")
     message_entry.configure(state="disabled")
-
-    threading.Thread(
-        target=generate_reply,
-        args=(prompt,),
-        daemon=True
-    ).start()
+    if not voice_assistant.listen_async():
+        add_message("REX", "Zaten mikrofonu dinliyorum.")
+        enable_send()
 
 
 def main():
     global root, chat_box, message_entry, send_button
-    global knowledge, stoi, itos
+    global voice_button, voice_assistant, knowledge, stoi, itos
 
     root = tk.Tk()
-    root.title("REX AI 2.3")
-    root.geometry("950x700")
-    root.minsize(650, 500)
+    root.title("REX AI 2.4")
+    root.geometry("1000x720")
+    root.minsize(700, 520)
     root.configure(bg="#10131c")
-
     root.grid_columnconfigure(0, weight=1)
     root.grid_rowconfigure(1, weight=1)
 
@@ -127,107 +141,65 @@ def main():
     header.grid_propagate(False)
 
     tk.Label(
-        header,
-        text="REX AI",
-        font=("Segoe UI", 23, "bold"),
-        fg="white",
-        bg="#171d2b"
+        header, text="REX AI", font=("Segoe UI", 23, "bold"),
+        fg="white", bg="#171d2b"
     ).pack(side="left", padx=25, pady=13)
 
     tk.Label(
-        header,
-        text="REX 2.3 | Turkce bilgi asistani + PC kontrol",
-        font=("Segoe UI", 10),
-        fg="#aab5cc",
-        bg="#171d2b"
+        header, text="REX 2.4 | Yerel ses kontrolu + onayli PC kontrolu",
+        font=("Segoe UI", 10), fg="#aab5cc", bg="#171d2b"
     ).pack(side="right", padx=20)
 
     chat_box = scrolledtext.ScrolledText(
-        root,
-        font=("Segoe UI", 12),
-        bg="#171d2b",
-        fg="white",
-        insertbackground="white",
-        wrap=tk.WORD,
-        padx=15,
-        pady=15,
-        relief="flat",
-        state="disabled"
+        root, font=("Segoe UI", 12), bg="#171d2b", fg="white",
+        insertbackground="white", wrap=tk.WORD, padx=15, pady=15,
+        relief="flat", state="disabled"
     )
-
-    chat_box.grid(
-        row=1,
-        column=0,
-        sticky="nsew",
-        padx=18,
-        pady=(15, 8)
-    )
+    chat_box.grid(row=1, column=0, sticky="nsew", padx=18, pady=(15, 8))
 
     bottom = tk.Frame(root, bg="#20283a", padx=12, pady=12)
-    bottom.grid(
-        row=2,
-        column=0,
-        sticky="ew",
-        padx=18,
-        pady=(0, 18)
-    )
-
+    bottom.grid(row=2, column=0, sticky="ew", padx=18, pady=(0, 18))
     bottom.grid_columnconfigure(1, weight=1)
 
     tk.Label(
-        bottom,
-        text="MESAJIN:",
-        font=("Segoe UI", 10, "bold"),
-        fg="#aab5cc",
-        bg="#20283a"
+        bottom, text="MESAJIN:", font=("Segoe UI", 10, "bold"),
+        fg="#aab5cc", bg="#20283a"
     ).grid(row=0, column=0, padx=(0, 10), pady=4)
 
     message_entry = tk.Entry(
-        bottom,
-        font=("Segoe UI", 13),
-        bg="white",
-        fg="#10131c",
-        insertbackground="#10131c",
-        relief="flat"
+        bottom, font=("Segoe UI", 13), bg="white", fg="#10131c",
+        insertbackground="#10131c", relief="flat"
     )
-
-    message_entry.grid(
-        row=0,
-        column=1,
-        sticky="ew",
-        ipady=12,
-        padx=(0, 10)
-    )
-
+    message_entry.grid(row=0, column=1, sticky="ew", ipady=12, padx=(0, 10))
     message_entry.bind("<Return>", send_message)
 
+    voice_button = tk.Button(
+        bottom, text="MIKROFON", font=("Segoe UI", 10, "bold"),
+        bg="#286b9b", fg="white", activebackground="#1e5278",
+        activeforeground="white", relief="flat", padx=12, pady=11,
+        command=start_voice_command
+    )
+    voice_button.grid(row=0, column=2, padx=(0, 8))
+
     send_button = tk.Button(
-        bottom,
-        text="MESAJ GONDER",
-        font=("Segoe UI", 11, "bold"),
-        bg="#e5253a",
-        fg="white",
-        activebackground="#bd1d30",
-        activeforeground="white",
-        relief="flat",
-        padx=20,
-        pady=11,
+        bottom, text="GONDER", font=("Segoe UI", 11, "bold"),
+        bg="#e5253a", fg="white", activebackground="#bd1d30",
+        activeforeground="white", relief="flat", padx=20, pady=11,
         command=send_message
     )
-
-    send_button.grid(row=0, column=2)
+    send_button.grid(row=0, column=3)
 
     add_message(
         "REX",
-        "Merhaba! Ben REX 2.3. Sorularini bilgi dosyamdan "
-        "eslestirerek cevaplarim. Emin olmadigimda bunu soylerim.\n"
-        "Ornek: Python nedir? / Arduino nedir? / Not defterini ac."
+        "Merhaba! Ben REX 2.4. Yazabilir veya MIKROFON dugmesine "
+        "basarak Turkce komut verebilirsin. PC islemleri icin her "
+        "zaman once senden onay isterim. Ornek: Not defterini ac."
     )
 
     try:
         knowledge, stoi, itos = load_rex()
-        root.title("REX AI 2.3 - Hazir")
-
+        voice_assistant = VoiceAssistant(voice_text_received, voice_error_received)
+        root.title("REX AI 2.4 - Hazir")
     except Exception as error:
         messagebox.showerror("REX Baslatma Hatasi", str(error))
         root.destroy()
