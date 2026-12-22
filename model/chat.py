@@ -1,12 +1,10 @@
 
+import sys
 from pathlib import Path
 
 import torch
 import torch.nn as nn
 from torch.nn import functional as F
-
-BASE = Path(__file__).resolve().parent.parent
-MODEL_FILE = BASE / "artifacts" / "rex-tiny-transformer.pt"
 
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 
@@ -17,14 +15,43 @@ NUM_LAYERS = 3
 DROPOUT = 0.1
 
 
+def get_app_root():
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+
+    bundle_dir = getattr(sys, "_MEIPASS", None)
+    if bundle_dir:
+        return Path(bundle_dir).resolve()
+
+    return Path(__file__).resolve().parent.parent
+
+
+def find_model_file():
+    candidates = [
+        get_app_root() / "artifacts" / "rex-tiny-transformer.pt",
+        Path(sys.executable).resolve().parent / "artifacts" / "rex-tiny-transformer.pt",
+        Path(__file__).resolve().parent.parent / "artifacts" / "rex-tiny-transformer.pt",
+    ]
+
+    checked = []
+    for candidate in candidates:
+        candidate = candidate.resolve()
+        if candidate not in checked:
+            checked.append(candidate)
+        if candidate.is_file():
+            return candidate
+
+    locations = "\n".join(str(path) for path in checked)
+    raise FileNotFoundError(
+        "REX model dosyasi bulunamadi.\nKontrol edilen konumlar:\n" + locations
+    )
+
+
 def normalize_text(text):
     replacements = {
-        "ç": "c", "Ç": "C",
-        "ğ": "g", "Ğ": "G",
-        "ı": "i", "İ": "I",
-        "ö": "o", "Ö": "O",
-        "ş": "s", "Ş": "S",
-        "ü": "u", "Ü": "U"
+        "ç": "c", "Ç": "C", "ğ": "g", "Ğ": "G",
+        "ı": "i", "İ": "I", "ö": "o", "Ö": "O",
+        "ş": "s", "Ş": "S", "ü": "u", "Ü": "U"
     }
 
     for old, new in replacements.items():
@@ -52,8 +79,7 @@ class Head(nn.Module):
         q = self.query(x)
         v = self.value(x)
 
-        scores = q @ k.transpose(-2, -1)
-        scores = scores * (k.shape[-1] ** -0.5)
+        scores = (q @ k.transpose(-2, -1)) * (k.shape[-1] ** -0.5)
         scores = scores.masked_fill(
             self.mask[:length, :length] == 0,
             float("-inf")
@@ -119,7 +145,6 @@ class REXTransformer(nn.Module):
     def forward(self, idx):
         _, length = idx.shape
         positions = torch.arange(length, device=idx.device)
-
         x = self.token_embedding(idx) + self.position_embedding(positions)
         x = self.blocks(x)
         return self.output(self.final_norm(x))
@@ -150,22 +175,37 @@ class REXTransformer(nn.Module):
 
 
 def load_rex():
-    if not MODEL_FILE.exists():
-        raise FileNotFoundError(f"Model bulunamadi: {MODEL_FILE}")
+    model_file = find_model_file()
 
-    checkpoint = torch.load(
-        MODEL_FILE,
-        map_location=DEVICE,
-        weights_only=True
-    )
+    if model_file.stat().st_size < 1000:
+        raise RuntimeError(f"Model dosyasi bozuk: {model_file}")
+
+    try:
+        checkpoint = torch.load(
+            model_file,
+            map_location=DEVICE,
+            weights_only=True
+        )
+    except TypeError:
+        checkpoint = torch.load(model_file, map_location=DEVICE)
+
+    required = {"model_state_dict", "vocab_size", "stoi", "itos"}
+    missing = required.difference(checkpoint.keys())
+
+    if missing:
+        raise RuntimeError(
+            "Model dosyasinda eksik alanlar var: "
+            + ", ".join(sorted(missing))
+        )
 
     stoi = checkpoint["stoi"]
     itos = {int(k): v for k, v in checkpoint["itos"].items()}
 
-    model = REXTransformer(checkpoint["vocab_size"]).to(DEVICE)
+    model = REXTransformer(int(checkpoint["vocab_size"])).to(DEVICE)
     model.load_state_dict(checkpoint["model_state_dict"])
     model.eval()
 
+    print(f"REX modeli yuklendi: {model_file}")
     return model, stoi, itos
 
 
@@ -200,7 +240,7 @@ def generate_answer(model, stoi, itos, prompt):
     answer = answer.split("\n")[0].strip()
 
     if not answer or len(set(answer)) <= 2:
-        return "Bu soruya düzgün bir cevap üretemedim."
+        return "Bu soruya duzgun bir cevap uretemedim."
 
     return answer
 
@@ -208,16 +248,12 @@ def generate_answer(model, stoi, itos, prompt):
 def main():
     model, stoi, itos = load_rex()
 
-    print("=" * 35)
-    print("REX 2.1")
-    print("=" * 35)
-    print("REX hazir. Cikmak icin /cikis yaz.")
+    print("REX 2.2 hazir!")
 
     while True:
         prompt = input("\nSen: ").strip()
 
         if prompt.lower() == "/cikis":
-            print("REX kapatiliyor.")
             break
 
         print("REX:", generate_answer(model, stoi, itos, prompt))
