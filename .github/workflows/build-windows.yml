@@ -79,6 +79,10 @@ jobs:
             --paths model `
             model/desktop.py
 
+          if (!(Test-Path "dist/REX/REX.exe")) {
+            throw "REX.exe olusturulamadi!"
+          }
+
       - name: Inno Setup kur
         shell: pwsh
         run: |
@@ -97,7 +101,7 @@ jobs:
           AppPublisher=KeremProSMP
           DefaultDirName={autopf}\REX AI
           DefaultGroupName=REX AI
-          OutputDir=installer
+          OutputDir=..\installer
           OutputBaseFilename=REX-Setup
           Compression=lzma2
           SolidCompression=yes
@@ -105,7 +109,7 @@ jobs:
           UninstallDisplayIcon={app}\REX.exe
 
           [Files]
-          Source: "dist\REX\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+          Source: "..\dist\REX\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
           [Icons]
           Name: "{group}\REX AI"; Filename: "{app}\REX.exe"
@@ -129,6 +133,8 @@ jobs:
           if (!(Test-Path "installer/REX-Setup.exe")) {
             throw "Kurulum dosyasi olusturulamadi!"
           }
+
+          Write-Host "REX Windows kurulumu basariyla olusturuldu!"
 
       - name: REX Windows Installer yukle
         uses: actions/upload-artifact@v4
