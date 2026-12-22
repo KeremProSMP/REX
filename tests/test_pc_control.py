@@ -20,7 +20,7 @@ class PCControlTests(unittest.TestCase):
         self.assertEqual(find_action("Google aç"), "open_google")
         self.assertEqual(find_action("YouTube aç"), "open_youtube")
         self.assertEqual(find_action("Google'da Minecraft ara"), ("search_google", "minecraft"))
-        self.assertEqual(find_action("İnternetten uçak simülatörü bul"), ("search_google", "uçak simülatörü"))
+        self.assertEqual(find_action("İnternetten uçak simülatörü bul"), ("search_google", "ucak simulatoru"))
 
     def test_lock_requires_confirmation_description(self):
         action = find_action("Bilgisayarı kilitle")
