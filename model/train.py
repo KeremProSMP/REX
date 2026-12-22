@@ -8,7 +8,6 @@ import torch
 import torch.nn as nn
 from torch.nn import functional as F
 
-# Windows terminalinde UTF-8
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
@@ -22,21 +21,19 @@ OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 
-# Eğitim ayarları
+# REX 2.0 model ayarlari
 BATCH_SIZE = 16
-BLOCK_SIZE = 96
-MAX_STEPS = 500
-LEARNING_RATE = 0.001
-EVAL_INTERVAL = 100
+BLOCK_SIZE = 192
+MAX_STEPS = 1500
+LEARNING_RATE = 0.0003
+EVAL_INTERVAL = 150
 
-EMBED_DIM = 64
+EMBED_DIM = 96
 NUM_HEADS = 4
-NUM_LAYERS = 2
+NUM_LAYERS = 3
 DROPOUT = 0.1
 
-print("================================")
-print("       REX AI EGITIMI")
-print("================================")
+print("=== REX 2.0 EGITIMI ===")
 print("Cihaz:", DEVICE)
 
 if not DATA_FILE.exists():
@@ -44,8 +41,11 @@ if not DATA_FILE.exists():
 
 text = DATA_FILE.read_text(encoding="utf-8")
 
-if len(text) < BLOCK_SIZE * 2:
-    raise ValueError("Egitim verisi cok kisa!")
+if len(text) < BLOCK_SIZE * 3:
+    raise ValueError(
+        "Egitim verisi cok kisa. data/train.txt dosyasina "
+        "daha fazla Turkce ornek ekle."
+    )
 
 chars = sorted(set(text))
 vocab_size = len(chars)
@@ -58,22 +58,20 @@ encoded = torch.tensor(
     dtype=torch.long
 )
 
-# Veri bölme: iki bölüm de yeterli uzunlukta olmalı.
 split = int(len(encoded) * 0.9)
-
-if split <= BLOCK_SIZE + 1 or len(encoded) - split <= BLOCK_SIZE + 1:
-    raise ValueError(
-        "Egitim ve dogrulama verisi yetersiz. "
-        "data/train.txt dosyasina daha fazla metin ekle."
-    )
-
 train_data = encoded[:split]
 val_data = encoded[split:]
 
+if len(train_data) <= BLOCK_SIZE or len(val_data) <= BLOCK_SIZE:
+    raise ValueError("Egitim veya dogrulama verisi yetersiz!")
+
 
 def get_batch(data):
-    max_start = len(data) - BLOCK_SIZE - 1
-    starts = torch.randint(0, max_start + 1, (BATCH_SIZE,))
+    starts = torch.randint(
+        0,
+        len(data) - BLOCK_SIZE - 1,
+        (BATCH_SIZE,)
+    )
 
     x = torch.stack([
         data[i:i + BLOCK_SIZE] for i in starts
@@ -89,7 +87,6 @@ def get_batch(data):
 class Head(nn.Module):
     def __init__(self, head_size):
         super().__init__()
-
         self.key = nn.Linear(EMBED_DIM, head_size, bias=False)
         self.query = nn.Linear(EMBED_DIM, head_size, bias=False)
         self.value = nn.Linear(EMBED_DIM, head_size, bias=False)
@@ -109,7 +106,7 @@ class Head(nn.Module):
         v = self.value(x)
 
         scores = q @ k.transpose(-2, -1)
-        scores *= k.shape[-1] ** -0.5
+        scores = scores * (k.shape[-1] ** -0.5)
 
         scores = scores.masked_fill(
             self.mask[:length, :length] == 0,
@@ -117,14 +114,12 @@ class Head(nn.Module):
         )
 
         weights = self.dropout(F.softmax(scores, dim=-1))
-
         return weights @ v
 
 
 class MultiHeadAttention(nn.Module):
     def __init__(self):
         super().__init__()
-
         head_size = EMBED_DIM // NUM_HEADS
 
         self.heads = nn.ModuleList([
@@ -139,17 +134,15 @@ class MultiHeadAttention(nn.Module):
             [head(x) for head in self.heads],
             dim=-1
         )
-
         return self.dropout(self.projection(result))
 
 
 class FeedForward(nn.Module):
     def __init__(self):
         super().__init__()
-
         self.net = nn.Sequential(
             nn.Linear(EMBED_DIM, EMBED_DIM * 4),
-            nn.ReLU(),
+            nn.GELU(),
             nn.Linear(EMBED_DIM * 4, EMBED_DIM),
             nn.Dropout(DROPOUT)
         )
@@ -161,16 +154,15 @@ class FeedForward(nn.Module):
 class Block(nn.Module):
     def __init__(self):
         super().__init__()
-
         self.attention = MultiHeadAttention()
         self.feed_forward = FeedForward()
-
         self.norm1 = nn.LayerNorm(EMBED_DIM)
         self.norm2 = nn.LayerNorm(EMBED_DIM)
 
     def forward(self, x):
         x = x + self.attention(self.norm1(x))
-        return x + self.feed_forward(self.norm2(x))
+        x = x + self.feed_forward(self.norm2(x))
+        return x
 
 
 class REXTransformer(nn.Module):
@@ -189,7 +181,6 @@ class REXTransformer(nn.Module):
 
     def forward(self, idx, targets=None):
         _, length = idx.shape
-
         positions = torch.arange(length, device=idx.device)
 
         x = (
@@ -201,7 +192,6 @@ class REXTransformer(nn.Module):
         logits = self.output(self.final_norm(x))
 
         loss = None
-
         if targets is not None:
             loss = F.cross_entropy(
                 logits.reshape(-1, vocab_size),
@@ -211,12 +201,12 @@ class REXTransformer(nn.Module):
         return logits, loss
 
     @torch.no_grad()
-    def generate(self, idx, max_new_tokens=200):
+    def generate(self, idx, max_new_tokens=150):
         self.eval()
 
         for _ in range(max_new_tokens):
-            idx_crop = idx[:, -BLOCK_SIZE:]
-            logits, _ = self(idx_crop)
+            cropped = idx[:, -BLOCK_SIZE:]
+            logits, _ = self(cropped)
 
             probabilities = F.softmax(
                 logits[:, -1, :],
@@ -233,14 +223,16 @@ model = REXTransformer().to(DEVICE)
 
 optimizer = torch.optim.AdamW(
     model.parameters(),
-    lr=LEARNING_RATE
+    lr=LEARNING_RATE,
+    weight_decay=0.01
+)
+
+parameter_count = sum(
+    p.numel() for p in model.parameters()
 )
 
 print("Karakter sayisi:", vocab_size)
-print(
-    "Parametre sayisi:",
-    sum(p.numel() for p in model.parameters())
-)
+print("Parametre sayisi:", parameter_count)
 
 
 @torch.no_grad()
@@ -249,8 +241,8 @@ def estimate_loss():
     results = {}
 
     for name, data in [
-        ("train", train_data),
-        ("val", val_data)
+        ("egitim", train_data),
+        ("dogrulama", val_data)
     ]:
         losses = []
 
@@ -265,16 +257,15 @@ def estimate_loss():
     return results
 
 
-# Eğitim
-for step in range(MAX_STEPS):
+model.train()
 
+for step in range(MAX_STEPS):
     if step % EVAL_INTERVAL == 0:
         losses = estimate_loss()
-
         print(
-            f"Adim {step}: "
-            f"egitim={losses['train']:.4f}, "
-            f"dogrulama={losses['val']:.4f}"
+            f"Adim {step}/{MAX_STEPS} | "
+            f"Egitim: {losses['egitim']:.4f} | "
+            f"Dogrulama: {losses['dogrulama']:.4f}"
         )
 
     x, y = get_batch(train_data)
@@ -283,30 +274,18 @@ for step in range(MAX_STEPS):
 
     optimizer.zero_grad(set_to_none=True)
     loss.backward()
+
+    torch.nn.utils.clip_grad_norm_(
+        model.parameters(),
+        max_norm=1.0
+    )
+
     optimizer.step()
 
+print("Egitim tamamlandi!")
 
-print("REX egitimi tamamlandi!")
-
-# Örnek üretim
 model.eval()
 
-start = torch.zeros(
-    (1, 1),
-    dtype=torch.long,
-    device=DEVICE
-)
-
-sample = model.generate(start, max_new_tokens=300)
-
-generated = "".join(
-    itos[int(i)] for i in sample[0].cpu()
-)
-
-print("\nREX ORNEK CIKTISI:\n")
-print(generated)
-
-# Model kaydı
 torch.save(
     {
         "model_state_dict": model.state_dict(),
@@ -317,7 +296,8 @@ torch.save(
             "block_size": BLOCK_SIZE,
             "embed_dim": EMBED_DIM,
             "num_heads": NUM_HEADS,
-            "num_layers": NUM_LAYERS
+            "num_layers": NUM_LAYERS,
+            "dropout": DROPOUT
         }
     },
     OUTPUT_DIR / "rex-tiny-transformer.pt"
@@ -335,5 +315,4 @@ with open(
         indent=2
     )
 
-print("\nREX model dosyasi kaydedildi!")
-print("Model: artifacts/rex-tiny-transformer.pt")
+print("Model kaydedildi: artifacts/rex-tiny-transformer.pt")
