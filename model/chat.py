@@ -1,6 +1,4 @@
 
-import json
-import unicodedata
 from pathlib import Path
 
 import torch
@@ -32,7 +30,7 @@ def normalize_text(text):
     for old, new in replacements.items():
         text = text.replace(old, new)
 
-    return text
+    return text.strip()
 
 
 class Head(nn.Module):
@@ -46,7 +44,6 @@ class Head(nn.Module):
             "mask",
             torch.tril(torch.ones(BLOCK_SIZE, BLOCK_SIZE))
         )
-
         self.dropout = nn.Dropout(DROPOUT)
 
     def forward(self, x):
@@ -113,11 +110,9 @@ class REXTransformer(nn.Module):
         super().__init__()
         self.token_embedding = nn.Embedding(vocab_size, EMBED_DIM)
         self.position_embedding = nn.Embedding(BLOCK_SIZE, EMBED_DIM)
-
         self.blocks = nn.Sequential(
             *[Block() for _ in range(NUM_LAYERS)]
         )
-
         self.final_norm = nn.LayerNorm(EMBED_DIM)
         self.output = nn.Linear(EMBED_DIM, vocab_size)
 
@@ -125,11 +120,7 @@ class REXTransformer(nn.Module):
         _, length = idx.shape
         positions = torch.arange(length, device=idx.device)
 
-        x = (
-            self.token_embedding(idx)
-            + self.position_embedding(positions)
-        )
-
+        x = self.token_embedding(idx) + self.position_embedding(positions)
         x = self.blocks(x)
         return self.output(self.final_norm(x))
 
@@ -139,27 +130,21 @@ class REXTransformer(nn.Module):
 
         for _ in range(max_new_tokens):
             cropped = idx[:, -BLOCK_SIZE:]
-            logits = self(cropped)[:, -1, :]
-
-            # Kontrollu metin uretimi
-            logits = logits / 0.8
+            logits = self(cropped)[:, -1, :] / 0.8
 
             top_values, _ = torch.topk(
                 logits,
                 min(20, logits.shape[-1])
             )
-
             threshold = top_values[:, [-1]]
             logits[logits < threshold] = float("-inf")
 
             probabilities = F.softmax(logits, dim=-1)
             next_token = torch.multinomial(probabilities, 1)
-
             idx = torch.cat((idx, next_token), dim=1)
 
-            if stop_token_id is not None:
-                if next_token.item() == stop_token_id:
-                    break
+            if stop_token_id is not None and next_token.item() == stop_token_id:
+                break
 
         return idx
 
@@ -185,26 +170,20 @@ def load_rex():
 
 
 def generate_answer(model, stoi, itos, prompt):
-    prompt = normalize_text(prompt).strip()
+    prompt = normalize_text(prompt)
 
-    # Egitimdeki soru-cevap formatini kullan
+    if not prompt:
+        return "Bir mesaj yazmalisin."
+
     formatted_prompt = f"Kullanici: {prompt}\nREX:"
 
-    tokens = []
+    if any(char not in stoi for char in formatted_prompt):
+        return "Bu karakterlerden bazilarini henuz tanimiyorum."
 
-    for char in formatted_prompt:
-        if char not in stoi:
-            return "Bu karakteri henuz tanimiyorum."
-
-        tokens.append(stoi[char])
+    tokens = [stoi[char] for char in formatted_prompt]
+    context = torch.tensor([tokens], dtype=torch.long, device=DEVICE)
 
     newline_id = stoi.get("\n")
-
-    context = torch.tensor(
-        [tokens],
-        dtype=torch.long,
-        device=DEVICE
-    )
 
     with torch.no_grad():
         output = model.generate(
@@ -213,33 +192,35 @@ def generate_answer(model, stoi, itos, prompt):
             stop_token_id=newline_id
         )[0]
 
-    answer_tokens = output[len(tokens):].tolist()
-
     answer = "".join(
-        itos[int(token)] for token in answer_tokens
+        itos[int(token)]
+        for token in output[len(tokens):].cpu()
     )
 
     answer = answer.split("\n")[0].strip()
 
-    return answer or "Cevap uretemedim."
+    if not answer or len(set(answer)) <= 2:
+        return "Bu soruya düzgün bir cevap üretemedim."
+
+    return answer
 
 
 def main():
     model, stoi, itos = load_rex()
 
-    print("================================")
-    print("             REX 2.1")
-    print("================================")
+    print("=" * 35)
+    print("REX 2.1")
+    print("=" * 35)
     print("REX hazir. Cikmak icin /cikis yaz.")
 
     while True:
         prompt = input("\nSen: ").strip()
 
         if prompt.lower() == "/cikis":
+            print("REX kapatiliyor.")
             break
 
-        if prompt:
-            print("REX:", generate_answer(model, stoi, itos, prompt))
+        print("REX:", generate_answer(model, stoi, itos, prompt))
 
 
 if __name__ == "__main__":
