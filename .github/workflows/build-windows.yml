@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 60
 
     steps:
-      - name: REX deposunu indir
+      - name: Depoyu indir
         uses: actions/checkout@v4
 
       - name: Python kur
@@ -30,22 +30,30 @@ jobs:
           "PYTHONUTF8=1" >> $env:GITHUB_ENV
           "PYTHONIOENCODING=utf-8" >> $env:GITHUB_ENV
 
-      - name: Gerekli kutuphaneleri kur
+      - name: Model dosyasini kontrol et
+        shell: pwsh
+        run: |
+          $model = Get-Item "artifacts/rex-tiny-transformer.pt"
+          if ($model.Length -lt 100000) {
+            throw "Model dosyasi eksik veya gecersiz!"
+          }
+          if (!(Test-Path "artifacts/vocab.json")) {
+            throw "vocab.json bulunamadi!"
+          }
+
+      - name: Kutuphaneleri kur
         run: |
           python -m pip install --upgrade pip
-          python -m pip install --no-cache-dir numpy torch pyinstaller
-
-      - name: REX modelini egit
-        run: python model/train.py
+          python -m pip install torch pyinstaller
 
       - name: Masaustu dosyasini kontrol et
         shell: pwsh
         run: |
           if (!(Test-Path "model/desktop.py")) {
-            throw "model/desktop.py bulunamadi! Once masaustu uygulamasini eklemeliyiz."
+            throw "model/desktop.py bulunamadi!"
           }
 
-      - name: Masaustu uygulamasini paketle
+      - name: REX uygulamasini paketle
         run: |
           pyinstaller --noconfirm --clean --onedir --windowed --name REX --add-data "artifacts;artifacts" --collect-all torch --hidden-import chat --paths model model/desktop.py
 
@@ -60,7 +68,7 @@ jobs:
           @'
           [Setup]
           AppName=REX AI
-          AppVersion=1.0.0
+          AppVersion=2.0.0
           AppPublisher=KeremProSMP
           DefaultDirName={autopf}\REX AI
           DefaultGroupName=REX AI
@@ -85,9 +93,10 @@ jobs:
           Filename: "{app}\REX.exe"; Description: "REX AI uygulamasini baslat"; Flags: postinstall nowait skipifsilent
           '@ | Set-Content -Path installer.iss -Encoding ASCII
 
-      - name: Windows kurulum EXE dosyasini olustur
+      - name: EXE olustur
         shell: pwsh
         run: |
+          choco install innosetup --yes --no-progress
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (!(Test-Path $iscc)) {
             $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
@@ -97,10 +106,10 @@ jobs:
           }
           & $iscc installer.iss
           if ($LASTEXITCODE -ne 0) {
-            throw "Kurulum dosyasi olusturulamadi!"
+            throw "Kurulum olusturulamadi!"
           }
 
-      - name: REX kurulum dosyasini yukle
+      - name: Kurulum dosyasini yukle
         uses: actions/upload-artifact@v4
         with:
           name: REX-Windows-Installer
