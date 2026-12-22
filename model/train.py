@@ -21,40 +21,37 @@ OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 
-# REX 2.0 model ayarlari
+# REX 2.1
 BATCH_SIZE = 16
 BLOCK_SIZE = 192
-MAX_STEPS = 1500
-LEARNING_RATE = 0.0003
-EVAL_INTERVAL = 150
+MAX_STEPS = 3000
+LEARNING_RATE = 0.0002
+EVAL_INTERVAL = 300
 
 EMBED_DIM = 96
 NUM_HEADS = 4
 NUM_LAYERS = 3
 DROPOUT = 0.1
 
-print("=== REX 2.0 EGITIMI ===")
+print("=== REX 2.1 EGITIMI ===")
 print("Cihaz:", DEVICE)
 
 if not DATA_FILE.exists():
     raise FileNotFoundError("data/train.txt bulunamadi!")
 
-text = DATA_FILE.read_text(encoding="utf-8")
+training_text = DATA_FILE.read_text(encoding="utf-8")
 
-if len(text) < BLOCK_SIZE * 3:
-    raise ValueError(
-        "Egitim verisi cok kisa. data/train.txt dosyasina "
-        "daha fazla Turkce ornek ekle."
-    )
+if len(training_text) < BLOCK_SIZE * 4:
+    raise ValueError("Egitim verisi cok kisa!")
 
-chars = sorted(set(text))
+chars = sorted(set(training_text))
 vocab_size = len(chars)
 
 stoi = {ch: i for i, ch in enumerate(chars)}
 itos = {i: ch for ch, i in stoi.items()}
 
 encoded = torch.tensor(
-    [stoi[ch] for ch in text],
+    [stoi[ch] for ch in training_text],
     dtype=torch.long
 )
 
@@ -63,7 +60,7 @@ train_data = encoded[:split]
 val_data = encoded[split:]
 
 if len(train_data) <= BLOCK_SIZE or len(val_data) <= BLOCK_SIZE:
-    raise ValueError("Egitim veya dogrulama verisi yetersiz!")
+    raise ValueError("Egitim verisi yetersiz!")
 
 
 def get_batch(data):
@@ -95,7 +92,6 @@ class Head(nn.Module):
             "mask",
             torch.tril(torch.ones(BLOCK_SIZE, BLOCK_SIZE))
         )
-
         self.dropout = nn.Dropout(DROPOUT)
 
     def forward(self, x):
@@ -107,7 +103,6 @@ class Head(nn.Module):
 
         scores = q @ k.transpose(-2, -1)
         scores = scores * (k.shape[-1] ** -0.5)
-
         scores = scores.masked_fill(
             self.mask[:length, :length] == 0,
             float("-inf")
@@ -200,24 +195,6 @@ class REXTransformer(nn.Module):
 
         return logits, loss
 
-    @torch.no_grad()
-    def generate(self, idx, max_new_tokens=150):
-        self.eval()
-
-        for _ in range(max_new_tokens):
-            cropped = idx[:, -BLOCK_SIZE:]
-            logits, _ = self(cropped)
-
-            probabilities = F.softmax(
-                logits[:, -1, :],
-                dim=-1
-            )
-
-            next_token = torch.multinomial(probabilities, 1)
-            idx = torch.cat((idx, next_token), dim=1)
-
-        return idx
-
 
 model = REXTransformer().to(DEVICE)
 
@@ -227,12 +204,9 @@ optimizer = torch.optim.AdamW(
     weight_decay=0.01
 )
 
-parameter_count = sum(
-    p.numel() for p in model.parameters()
-)
-
 print("Karakter sayisi:", vocab_size)
-print("Parametre sayisi:", parameter_count)
+print("Parametre sayisi:", sum(p.numel() for p in model.parameters()))
+print("Egitim verisi:", len(training_text), "karakter")
 
 
 @torch.no_grad()
@@ -269,17 +243,11 @@ for step in range(MAX_STEPS):
         )
 
     x, y = get_batch(train_data)
-
     _, loss = model(x, y)
 
     optimizer.zero_grad(set_to_none=True)
     loss.backward()
-
-    torch.nn.utils.clip_grad_norm_(
-        model.parameters(),
-        max_norm=1.0
-    )
-
+    torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
     optimizer.step()
 
 print("Egitim tamamlandi!")
@@ -303,11 +271,7 @@ torch.save(
     OUTPUT_DIR / "rex-tiny-transformer.pt"
 )
 
-with open(
-    OUTPUT_DIR / "vocab.json",
-    "w",
-    encoding="utf-8"
-) as file:
+with open(OUTPUT_DIR / "vocab.json", "w", encoding="utf-8") as file:
     json.dump(
         {"stoi": stoi, "itos": itos},
         file,
@@ -315,4 +279,4 @@ with open(
         indent=2
     )
 
-print("Model kaydedildi: artifacts/rex-tiny-transformer.pt")
+print("Model kaydedildi!")
