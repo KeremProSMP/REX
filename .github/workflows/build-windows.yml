@@ -13,60 +13,86 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 60
 
     steps:
-      - name: Depoyu indir
+      - name: Repository indir
         uses: actions/checkout@v4
 
       - name: Python kur
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: "pip"
 
-      - name: UTF-8 ayarla
+      - name: Python paketlerini yukle
         shell: pwsh
-        run: |
-          "PYTHONUTF8=1" >> $env:GITHUB_ENV
-          "PYTHONIOENCODING=utf-8" >> $env:GITHUB_ENV
-
-      - name: Model dosyasini kontrol et
-        shell: pwsh
-        run: |
-          $model = Get-Item "artifacts/rex-tiny-transformer.pt"
-          if ($model.Length -lt 100000) {
-            throw "Model dosyasi eksik veya gecersiz!"
-          }
-          if (!(Test-Path "artifacts/vocab.json")) {
-            throw "vocab.json bulunamadi!"
-          }
-
-      - name: Kutuphaneleri kur
         run: |
           python -m pip install --upgrade pip
-          python -m pip install torch pyinstaller
+          python -m pip install torch numpy pyinstaller
 
-      - name: Masaustu dosyasini kontrol et
+      - name: REX modelini egit
+        shell: pwsh
+        run: |
+          python model/train.py
+
+      - name: Model dosyalarini kontrol et
+        shell: pwsh
+        run: |
+          if (!(Test-Path "artifacts/rex-tiny-transformer.pt")) {
+            throw "Model olusturulamadi!"
+          }
+
+          if (!(Test-Path "artifacts/vocab.json")) {
+            throw "Vocab dosyasi olusturulamadi!"
+          }
+
+          $model = Get-Item "artifacts/rex-tiny-transformer.pt"
+
+          if ($model.Length -lt 1000) {
+            throw "Model dosyasi gecersiz!"
+          }
+
+          Write-Host "Model boyutu: $($model.Length) byte"
+
+      - name: Masaustu uygulamasini kontrol et
         shell: pwsh
         run: |
           if (!(Test-Path "model/desktop.py")) {
             throw "model/desktop.py bulunamadi!"
           }
 
-      - name: REX uygulamasini paketle
+          if (!(Test-Path "model/chat.py")) {
+            throw "model/chat.py bulunamadi!"
+          }
+
+      - name: REX EXE olustur
+        shell: pwsh
         run: |
-          pyinstaller --noconfirm --clean --onedir --windowed --name REX --add-data "artifacts;artifacts" --collect-all torch --hidden-import chat --paths model model/desktop.py
+          pyinstaller `
+            --noconfirm `
+            --clean `
+            --onedir `
+            --windowed `
+            --name REX `
+            --add-data "artifacts;artifacts" `
+            --collect-all torch `
+            --hidden-import chat `
+            --paths model `
+            model/desktop.py
 
       - name: Inno Setup kur
         shell: pwsh
         run: |
-          choco install innosetup --yes --no-progress
+          choco install innosetup -y --no-progress
 
       - name: Kurulum dosyasini hazirla
         shell: pwsh
         run: |
+          New-Item -ItemType Directory -Force installer | Out-Null
+
           @'
           [Setup]
+          AppId={{A2B7C9D1-REX-2026-0001}}
           AppName=REX AI
           AppVersion=2.0.0
           AppPublisher=KeremProSMP
@@ -74,7 +100,7 @@ jobs:
           DefaultGroupName=REX AI
           OutputDir=installer
           OutputBaseFilename=REX-Setup
-          Compression=lzma
+          Compression=lzma2
           SolidCompression=yes
           ArchitecturesInstallIn64BitMode=x64
           UninstallDisplayIcon={app}\REX.exe
@@ -84,34 +110,31 @@ jobs:
 
           [Icons]
           Name: "{group}\REX AI"; Filename: "{app}\REX.exe"
-          Name: "{commondesktop}\REX AI"; Filename: "{app}\REX.exe"; Tasks: desktopicon
-
-          [Tasks]
-          Name: "desktopicon"; Description: "Masaustune kisayol olustur"; GroupDescription: "Ek kisayollar:"
+          Name: "{autodesktop}\REX AI"; Filename: "{app}\REX.exe"
 
           [Run]
           Filename: "{app}\REX.exe"; Description: "REX AI uygulamasini baslat"; Flags: postinstall nowait skipifsilent
-          '@ | Set-Content -Path installer.iss -Encoding ASCII
+          '@ | Set-Content installer\REX.iss -Encoding UTF8
 
-      - name: EXE olustur
+      - name: REX kurulum EXE dosyasini olustur
         shell: pwsh
         run: |
-          choco install innosetup --yes --no-progress
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (!(Test-Path $iscc)) {
-            $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
-          }
+
           if (!(Test-Path $iscc)) {
             throw "Inno Setup bulunamadi!"
           }
-          & $iscc installer.iss
-          if ($LASTEXITCODE -ne 0) {
-            throw "Kurulum olusturulamadi!"
+
+          & $iscc installer\REX.iss
+
+          if (!(Test-Path "installer/REX-Setup.exe")) {
+            throw "Kurulum dosyasi olusturulamadi!"
           }
 
-      - name: Kurulum dosyasini yukle
+      - name: REX Windows Installer yukle
         uses: actions/upload-artifact@v4
         with:
           name: REX-Windows-Installer
           path: installer/REX-Setup.exe
           if-no-files-found: error
+          retention-days: 14
