@@ -1,16 +1,75 @@
 """REX yerel Turkce ses girisi ve sesli yanit."""
 import os
+import shutil
+import tempfile
 import threading
+import urllib.request
+import zipfile
 from pathlib import Path
 
 APP_NAME = "REX"
 MODEL_NAME = "vosk-model-small-tr-0.3"
+MODEL_URL = f"https://alphacephei.com/vosk/models/{MODEL_NAME}.zip"
 _speech_lock = threading.Lock()
+_model_install_lock = threading.Lock()
 
 
 def model_directory():
-    appdata = Path(os.environ.get("APPDATA", Path.home()))
-    return appdata / APP_NAME / "models" / MODEL_NAME
+    return Path(os.environ.get("APPDATA", Path.home())) / APP_NAME / "models" / MODEL_NAME
+
+
+def _model_is_valid(folder):
+    return folder.is_dir() and (folder / "conf" / "model.conf").is_file()
+
+
+def ensure_voice_model():
+    """Model yoksa Turkce Vosk modelini otomatik indirip kurar."""
+    target = model_directory()
+    if _model_is_valid(target):
+        return target
+
+    with _model_install_lock:
+        if _model_is_valid(target):
+            return target
+
+        base = target.parent
+        base.mkdir(parents=True, exist_ok=True)
+        temp_dir = Path(tempfile.mkdtemp(prefix="rex-voice-"))
+        archive = temp_dir / f"{MODEL_NAME}.zip"
+        try:
+            request = urllib.request.Request(
+                MODEL_URL,
+                headers={"User-Agent": "REX-AI/2.5"}
+            )
+            with urllib.request.urlopen(request, timeout=60) as response, open(archive, "wb") as output:
+                shutil.copyfileobj(response, output)
+
+            with zipfile.ZipFile(archive, "r") as zip_file:
+                root = temp_dir.resolve()
+                for member in zip_file.infolist():
+                    destination = (temp_dir / member.filename).resolve()
+                    if root not in destination.parents and destination != root:
+                        raise RuntimeError("Ses modeli arsivinde guvenli olmayan dosya yolu var.")
+                zip_file.extractall(temp_dir)
+
+            extracted = temp_dir / MODEL_NAME
+            if not _model_is_valid(extracted):
+                raise RuntimeError("Indirilen Turkce ses modeli gecersiz veya eksik.")
+
+            if target.exists():
+                shutil.rmtree(target)
+            shutil.move(str(extracted), str(target))
+
+            if not _model_is_valid(target):
+                raise RuntimeError("Turkce ses modeli kurulumdan sonra dogrulanamadi.")
+            return target
+        except Exception as exc:
+            raise RuntimeError(
+                "Turkce ses modeli otomatik indirilemedi. Internet baglantini kontrol et "
+                "ve REX'i yeniden ac. Ayrinti: " + str(exc)
+            ) from exc
+        finally:
+            shutil.rmtree(temp_dir, ignore_errors=True)
 
 
 def check_voice_dependencies():
@@ -26,10 +85,8 @@ def check_voice_dependencies():
 def _open_recognizer():
     missing = check_voice_dependencies()
     if missing:
-        raise RuntimeError("Ses paketleri eksik. Kurulum: python -m pip install " + " ".join(missing))
-    folder = model_directory()
-    if not folder.is_dir():
-        raise FileNotFoundError(f"Turkce ses modeli bulunamadi: {folder}")
+        raise RuntimeError("Ses paketleri eksik. REX'i yeniden kur veya yoneticiye bildir: " + ", ".join(missing))
+    folder = ensure_voice_model()
     import vosk
     return vosk.Model(str(folder))
 
@@ -129,7 +186,6 @@ class VoiceAssistant:
             self._stop_event.clear()
 
         def worker():
-            model = None
             try:
                 model = _open_recognizer()
                 self.on_state(True)
