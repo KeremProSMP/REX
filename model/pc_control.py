@@ -1,25 +1,14 @@
 
 import subprocess
 import webbrowser
+from urllib.parse import quote
 
 
 COMMANDS = {
-    "not defteri": {
-        "title": "Not Defteri",
-        "command": ["notepad.exe"]
-    },
-    "hesap makinesi": {
-        "title": "Hesap Makinesi",
-        "command": ["calc.exe"]
-    },
-    "dosya gezgini": {
-        "title": "Dosya Gezgini",
-        "command": ["explorer.exe"]
-    },
-    "paint": {
-        "title": "Paint",
-        "command": ["mspaint.exe"]
-    }
+    "not defteri": ["notepad.exe"],
+    "hesap makinesi": ["calc.exe"],
+    "dosya gezgini": ["explorer.exe"],
+    "paint": ["mspaint.exe"]
 }
 
 
@@ -40,40 +29,23 @@ def find_action(message):
         if phrase in text:
             return action
 
-    if "google'da ara " in text:
-        query = text.split("google'da ara ", 1)[1].strip()
-        if query:
-            return ("search", query)
-
-    if "internette ara " in text:
-        query = text.split("internette ara ", 1)[1].strip()
-        if query:
-            return ("search", query)
+    for phrase in ("google'da ara ", "internette ara "):
+        if phrase in text:
+            query = text.split(phrase, 1)[1].strip()
+            if query:
+                return ("search", query)
 
     return None
 
 
 def run_action(action):
-    if action == "not defteri":
-        subprocess.Popen(COMMANDS[action]["command"])
-        return "Not Defteri acildi."
-
-    if action == "hesap makinesi":
-        subprocess.Popen(COMMANDS[action]["command"])
-        return "Hesap Makinesi acildi."
-
-    if action == "dosya gezgini":
-        subprocess.Popen(COMMANDS[action]["command"])
-        return "Dosya Gezgini acildi."
-
-    if action == "paint":
-        subprocess.Popen(COMMANDS[action]["command"])
-        return "Paint acildi."
-
     if isinstance(action, tuple) and action[0] == "search":
-        query = action[1]
-        url = "https://www.google.com/search?q=" + webbrowser.quote(query)
-        webbrowser.open(url)
+        query = quote(action[1])
+        webbrowser.open("https://www.google.com/search?q=" + query)
         return "Arama tarayicida acildi."
 
-    return "Bu komut desteklenmiyor."
+    if action not in COMMANDS:
+        return "Bu komut desteklenmiyor."
+
+    subprocess.Popen(COMMANDS[action])
+    return action.capitalize() + " acildi."
