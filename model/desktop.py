@@ -129,7 +129,7 @@ def main():
     global voice_button, voice_assistant, knowledge, stoi, itos
 
     root = tk.Tk()
-    root.title("REX AI 2.4")
+    root.title("REX AI 2.5")
     root.geometry("1000x720")
     root.minsize(700, 520)
     root.configure(bg="#10131c")
@@ -146,7 +146,7 @@ def main():
     ).pack(side="left", padx=25, pady=13)
 
     tk.Label(
-        header, text="REX 2.4 | Yerel ses kontrolu + onayli PC kontrolu",
+        header, text="REX 2.5 | Cevrimdisi ses + onayli bilgisayar kontrolu",
         font=("Segoe UI", 10), fg="#aab5cc", bg="#171d2b"
     ).pack(side="right", padx=20)
 
@@ -191,7 +191,7 @@ def main():
 
     add_message(
         "REX",
-        "Merhaba! Ben REX 2.4. Yazabilir veya MIKROFON dugmesine "
+        "Merhaba! Ben REX 2.5. Yazabilir veya MIKROFON dugmesine "
         "basarak Turkce komut verebilirsin. PC islemleri icin her "
         "zaman once senden onay isterim. Ornek: Not defterini ac."
     )
@@ -199,7 +199,7 @@ def main():
     try:
         knowledge, stoi, itos = load_rex()
         voice_assistant = VoiceAssistant(voice_text_received, voice_error_received)
-        root.title("REX AI 2.4 - Hazir")
+        root.title("REX AI 2.5 - Hazir")
     except Exception as error:
         messagebox.showerror("REX Baslatma Hatasi", str(error))
         root.destroy()
