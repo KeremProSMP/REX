@@ -8,6 +8,9 @@ class PCControlTests(unittest.TestCase):
         self.assertEqual(find_action("Not defterini aç"), "not defteri")
         self.assertEqual(find_action("Hesap makinesini aç"), "hesap makinesi")
         self.assertEqual(find_action("Görev yöneticisini aç"), "gorev yoneticisi")
+        self.assertEqual(find_action("Yazı yazma programını aç"), "not defteri")
+        self.assertEqual(find_action("İnterneti aç"), "open_browser")
+        self.assertEqual(find_action("Oturumu kilitle"), "lock_pc")
 
     def test_open_folders(self):
         self.assertEqual(find_action("İndirilenler klasörünü aç"), ("open_folder", "indirilenler"))
@@ -17,6 +20,7 @@ class PCControlTests(unittest.TestCase):
         self.assertEqual(find_action("Google aç"), "open_google")
         self.assertEqual(find_action("YouTube aç"), "open_youtube")
         self.assertEqual(find_action("Google'da Minecraft ara"), ("search_google", "minecraft"))
+        self.assertEqual(find_action("İnternetten uçak simülatörü bul"), ("search_google", "uçak simülatörü"))
 
     def test_lock_requires_confirmation_description(self):
         action = find_action("Bilgisayarı kilitle")
