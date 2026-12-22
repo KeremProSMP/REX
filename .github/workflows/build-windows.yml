@@ -4,6 +4,8 @@ name: REX Windows Installer
 on:
   workflow_dispatch:
   push:
+    branches:
+      - "feature/real-ai-engine"
     tags:
       - "v*"
 
@@ -99,6 +101,7 @@ jobs:
           [Icons]
           Name: "{group}\REX AI"; Filename: "{app}\REX.exe"
           Name: "{autodesktop}\REX AI"; Filename: "{app}\REX.exe"
+          Name: "{group}\REX Turkce Ses Modelini Kur"; Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\scripts\install-voice-model.ps1"""
 
           [Run]
           Filename: "{app}\REX.exe"; Description: "REX AI uygulamasini baslat"; Flags: postinstall nowait skipifsilent
@@ -119,7 +122,7 @@ jobs:
             throw "Kurulum dosyasi olusturulamadi!"
           }
 
-          Write-Host "REX AI 2.3 kurulumu basariyla olusturuldu!"
+          Write-Host "REX AI 2.5 kurulumu basariyla olusturuldu!"
 
       - name: REX Windows Installer yukle
         uses: actions/upload-artifact@v4
