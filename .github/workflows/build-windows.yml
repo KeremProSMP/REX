@@ -37,6 +37,7 @@ jobs:
           python -c "from chat import load_rex, generate_answer; kb, s, i = load_rex(); a = generate_answer(kb, s, i, 'Python nedir?'); print(a); assert 'programlama dili' in a.lower()"
           python -c "from pc_control import find_action; assert find_action('Not defterini ac') == 'not defteri'; assert find_action('Google ac') == 'open_google'; assert find_action('Bilgisayari kilitle') == 'lock_pc'; print('PC kontrol testi basarili')"
           python -c "from voice import VoiceAssistant, model_directory; print('Ses modulu testi basarili:', model_directory())"
+          python -m unittest discover -s tests -v
 
       - name: REX EXE olustur
         shell: pwsh
@@ -61,6 +62,9 @@ jobs:
           if (!(Test-Path "dist/REX/data/train.txt")) {
             throw "REX bilgi dosyasi pakete eklenemedi!"
           }
+
+          New-Item -ItemType Directory -Force "dist/REX/scripts" | Out-Null
+          Copy-Item "scripts/install-voice-model.ps1" "dist/REX/scripts/install-voice-model.ps1"
 
           Write-Host "REX 2.5 uygulamasi hazir!"
 
