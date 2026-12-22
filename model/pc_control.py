@@ -38,25 +38,30 @@ def normalize_command(text):
 
 
 def find_action(message):
-    original = message.strip()
-    text = normalize_command(original)
+    text = normalize_command(message)
 
     command_phrases = {
         "not defterini ac": "not defteri",
         "not defteri ac": "not defteri",
         "notepad ac": "not defteri",
+
         "hesap makinesini ac": "hesap makinesi",
         "hesap makinesi ac": "hesap makinesi",
         "calculator ac": "hesap makinesi",
+
         "dosya gezginini ac": "dosya gezgini",
         "dosya gezgini ac": "dosya gezgini",
         "explorer ac": "dosya gezgini",
+
         "paint ac": "paint",
+
         "gorev yoneticisini ac": "gorev yoneticisi",
         "gorev yoneticisi ac": "gorev yoneticisi",
         "task manager ac": "gorev yoneticisi",
+
         "denetim masasini ac": "denetim masasi",
         "denetim masasi ac": "denetim masasi",
+
         "ayarlari ac": "ayarlar",
         "windows ayarlarini ac": "ayarlar",
     }
@@ -69,13 +74,17 @@ def find_action(message):
         "indirilenleri ac": "indirilenler",
         "indirilenler klasorunu ac": "indirilenler",
         "downloads klasorunu ac": "indirilenler",
+
         "masaustunu ac": "masaustu",
         "masaustu klasorunu ac": "masaustu",
+
         "belgelerimi ac": "belgeler",
         "belgeleri ac": "belgeler",
         "belgeler klasorunu ac": "belgeler",
+
         "resimlerimi ac": "resimler",
         "resimler klasorunu ac": "resimler",
+
         "videolarimi ac": "videolar",
         "videolar klasorunu ac": "videolar",
     }
@@ -85,34 +94,42 @@ def find_action(message):
             return ("open_folder", folder_phrases[phrase])
 
     search_patterns = [
-        (r"(?:google(?:'da| da)?|internette|webde)\s+ara\s+(.+)", "search_google"),
-        (r"youtube(?:'da| da)?\s+ara\s+(.+)", "search_youtube"),
+        r"(?:google(?:'da| da)?|internette|webde)\s+(?:ara|arastir)\s+(.+)",
+        r"google(?:'da| da)?\s+(.+?)\s+(?:ara|arastir)",
+        r"youtube(?:'da| da)?\s+(.+?)\s+(?:ara|arastir)",
+        r"youtube(?:'da| da)?\s+(?:ara|arastir)\s+(.+)",
     ]
 
-    for pattern, action_name in search_patterns:
-        match = re.search(pattern, original, flags=re.IGNORECASE)
+    for index, pattern in enumerate(search_patterns):
+        match = re.search(pattern, text)
+
         if match:
-            query = match.group(1).strip(" \t.!?")
+            query = match.group(1).strip(" .!?")
+
             if query:
-                return (action_name, query)
+                action = "search_youtube" if "youtube" in pattern else "search_google"
+                return (action, query)
 
     site_match = re.search(
         r"(?:siteyi|web sitesini)\s+ac\s+([^\s]+)",
-        original,
-        flags=re.IGNORECASE
+        text
     )
 
     if site_match:
-        address = site_match.group(1).strip(" \t.!?")
+        address = site_match.group(1).strip(" .!?")
 
         if not address.startswith(("http://", "https://")):
             address = "https://" + address
 
         parsed = urlsplit(address)
 
-        if parsed.scheme in ("http", "https") and parsed.hostname:
-            if parsed.username is None and parsed.password is None:
-                return ("open_url", address)
+        if (
+            parsed.scheme in ("http", "https")
+            and parsed.hostname
+            and parsed.username is None
+            and parsed.password is None
+        ):
+            return ("open_url", address)
 
     return None
 
@@ -121,17 +138,14 @@ def describe_action(action):
     if isinstance(action, tuple):
         kind, value = action
 
-        if kind == "open_folder":
-            return f"{value.capitalize()} klasorunu acmam isteniyor."
+        descriptions = {
+            "open_folder": f"{value.capitalize()} klasorunu acmam isteniyor.",
+            "search_google": f"Google'da su aramayi yapmam isteniyor:\n{value}",
+            "search_youtube": f"YouTube'da su aramayi yapmam isteniyor:\n{value}",
+            "open_url": f"Su web sitesini acmam isteniyor:\n{value}",
+        }
 
-        if kind == "search_google":
-            return f"Google'da su aramayi yapmam isteniyor:\n{value}"
-
-        if kind == "search_youtube":
-            return f"YouTube'da su aramayi yapmam isteniyor:\n{value}"
-
-        if kind == "open_url":
-            return f"Su web sitesini acmam isteniyor:\n{value}"
+        return descriptions.get(kind, "Bu islemi yapmam isteniyor.")
 
     descriptions = {
         "not defteri": "Not Defteri uygulamasini acmam isteniyor.",
@@ -143,14 +157,16 @@ def describe_action(action):
         "ayarlar": "Windows Ayarlari'ni acmam isteniyor.",
     }
 
-    return descriptions.get(action, f"{action} islemi isteniyor.")
+    return descriptions.get(action, "Bu uygulamayi acmam isteniyor.")
 
 
-def _open_folder(folder_key):
+def open_folder(folder_key):
     folder_path = Path.home() / FOLDER_NAMES[folder_key]
 
     if not folder_path.exists():
-        raise FileNotFoundError(f"Klasor bulunamadi: {folder_path}")
+        raise FileNotFoundError(
+            f"Klasor bulunamadi: {folder_path}"
+        )
 
     if os.name == "nt":
         os.startfile(str(folder_path))
@@ -163,7 +179,7 @@ def run_action(action):
         kind, value = action
 
         if kind == "open_folder":
-            _open_folder(value)
+            open_folder(value)
             return f"{value.capitalize()} klasoru acildi."
 
         if kind == "search_google":
