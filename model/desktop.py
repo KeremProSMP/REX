@@ -29,7 +29,7 @@ def enable_send():
         return
     send_button.configure(state="normal")
     message_entry.configure(state="normal")
-    voice_button.configure(state="normal")
+    voice_button.configure(state="normal", text="MIKROFON")
     message_entry.focus()
 
 
