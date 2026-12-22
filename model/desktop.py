@@ -6,7 +6,7 @@ from tkinter import scrolledtext, messagebox
 from chat import load_rex, generate_answer
 from pc_control import find_action, run_action, describe_action
 
-model = None
+knowledge = None
 stoi = {}
 itos = {}
 
@@ -76,7 +76,7 @@ def generate_reply(prompt):
             )
             return
 
-        answer = generate_answer(model, stoi, itos, prompt)
+        answer = generate_answer(knowledge, stoi, itos, prompt)
 
         root.after(
             0,
@@ -84,11 +84,9 @@ def generate_reply(prompt):
         )
 
     except Exception as error:
-        error_text = str(error)
-
         root.after(
             0,
-            lambda result=error_text: show_error(result)
+            lambda result=str(error): show_error(result)
         )
 
 
@@ -113,10 +111,10 @@ def send_message(event=None):
 
 def main():
     global root, chat_box, message_entry, send_button
-    global model, stoi, itos
+    global knowledge, stoi, itos
 
     root = tk.Tk()
-    root.title("REX AI 2.2")
+    root.title("REX AI 2.3")
     root.geometry("950x700")
     root.minsize(650, 500)
     root.configure(bg="#10131c")
@@ -124,7 +122,7 @@ def main():
     root.grid_columnconfigure(0, weight=1)
     root.grid_rowconfigure(1, weight=1)
 
-    header = tk.Frame(root, bg="#171d2b", height=75)
+    header = tk.Frame(root, bg="#171d2b", height=78)
     header.grid(row=0, column=0, sticky="ew")
     header.grid_propagate(False)
 
@@ -134,11 +132,11 @@ def main():
         font=("Segoe UI", 23, "bold"),
         fg="white",
         bg="#171d2b"
-    ).pack(side="left", padx=25, pady=15)
+    ).pack(side="left", padx=25, pady=13)
 
     tk.Label(
         header,
-        text="REX 2.2 | Turkce yapay zeka + PC kontrol",
+        text="REX 2.3 | Turkce bilgi asistani + PC kontrol",
         font=("Segoe UI", 10),
         fg="#aab5cc",
         bg="#171d2b"
@@ -221,16 +219,17 @@ def main():
 
     add_message(
         "REX",
-        "Merhaba! Ben REX 2.2. Sana nasil yardim edebilirim?\n"
-        "Ornek: Not Defteri ac, Indirilenleri ac, Google'da ara Python."
+        "Merhaba! Ben REX 2.3. Sorularini bilgi dosyamdan "
+        "eslestirerek cevaplarim. Emin olmadigimda bunu soylerim.\n"
+        "Ornek: Python nedir? / Arduino nedir? / Not defterini ac."
     )
 
     try:
-        model, stoi, itos = load_rex()
-        root.title("REX AI 2.2 - Hazir")
+        knowledge, stoi, itos = load_rex()
+        root.title("REX AI 2.3 - Hazir")
 
     except Exception as error:
-        messagebox.showerror("REX Model Hatasi", str(error))
+        messagebox.showerror("REX Baslatma Hatasi", str(error))
         root.destroy()
         return
 
