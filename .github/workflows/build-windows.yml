@@ -113,7 +113,7 @@ jobs:
           [Setup]
           AppId={{A2B7C9D1-REX-2026-0001}}
           AppName=REX AI
-          AppVersion=2.1.0
+          AppVersion=2.2.0
           AppPublisher=KeremProSMP
           DefaultDirName={autopf}\REX
           DefaultGroupName=REX AI
