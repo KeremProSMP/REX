@@ -5,6 +5,7 @@ from pathlib import Path
 
 APP_NAME = "REX"
 MODEL_NAME = "vosk-model-small-tr-0.3"
+_speech_lock = threading.Lock()
 
 
 def model_directory():
@@ -74,7 +75,8 @@ def speak(text):
 
 def _safe_speak(text):
     try:
-        speak(text)
+        with _speech_lock:
+            speak(text)
     except Exception:
         pass
 
@@ -132,6 +134,11 @@ class VoiceAssistant:
                 model = _open_recognizer()
                 self.on_state(True)
                 while not self._stop_event.is_set():
+                    # REX kendi sesini yeni komut sanmasin diye konusmasi bitene kadar bekle.
+                    with _speech_lock:
+                        pass
+                    if self._stop_event.is_set():
+                        break
                     try:
                         text = listen_once(timeout_seconds=5, model=model)
                     except TimeoutError:
