@@ -89,7 +89,7 @@ jobs:
           AppId={{A2B7C9D1-REX-2026-0001}}
           AppName=REX AI
           AppVersion=2.5.0
-          AppPublisher=KeremProSMP
+          AppPublisher=REX Studios
           DefaultDirName={autopf}\REX
           DefaultGroupName=REX AI
           OutputDir=..\installer
