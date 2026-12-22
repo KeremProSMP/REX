@@ -37,7 +37,7 @@ Model su konuma kurulur:
 %APPDATA%\REX\models\vosk-model-small-tr-0.3
 ```
 
-Ardindan REX'i ac, **MIKROFON** dugmesine bas ve komutunu soyle. Ornekler:
+Ardindan REX'i ac. **MIKROFON** dugmesi tek komut dinler; **SUREKLI DINLE** dugmesi ise surekli dinlemeyi baslatir. Durdurmak icin **DINLEMEYI DURDUR** dugmesine bas. Ornekler:
 
 - "Not defterini ac"
 - "Hesap makinesini ac"
@@ -45,6 +45,9 @@ Ardindan REX'i ac, **MIKROFON** dugmesine bas ve komutunu soyle. Ornekler:
 - "YouTube'u ac"
 - "Indirilenler klasorunu ac"
 - "Bilgisayari kilitle"
+- "Yazi yazma programini ac"
+- "Internetten ucak simulasyonu bul"
+- "Interneti ac"
 
 REX komutu algiladiginda once onay penceresi gosterir. **Evet** demeden islem yapilmaz.
 
