@@ -14,6 +14,7 @@ chat_box = None
 message_entry = None
 send_button = None
 voice_button = None
+continuous_button = None
 voice_assistant = None
 
 
@@ -31,6 +32,26 @@ def enable_send():
     message_entry.configure(state="normal")
     voice_button.configure(state="normal", text="MIKROFON")
     message_entry.focus()
+
+
+def update_continuous_state(active):
+    def update():
+        if root is None or not root.winfo_exists():
+            return
+        if active:
+            continuous_button.configure(text="DINLEMEYI DURDUR", bg="#b3263b")
+        else:
+            continuous_button.configure(text="SUREKLI DINLE", bg="#286b59")
+    root.after(0, update)
+
+
+def toggle_continuous_listening():
+    if voice_assistant.is_continuous:
+        voice_assistant.stop_continuous()
+        add_message("REX", "Surekli dinleme durduruluyor.")
+        return
+    if not voice_assistant.start_continuous():
+        add_message("REX", "Mikrofon su anda baska bir islemde.")
 
 
 def execute_pc_action(action):
@@ -126,7 +147,7 @@ def start_voice_command():
 
 def main():
     global root, chat_box, message_entry, send_button
-    global voice_button, voice_assistant, knowledge, stoi, itos
+    global voice_button, continuous_button, voice_assistant, knowledge, stoi, itos
 
     root = tk.Tk()
     root.title("REX AI 2.5")
@@ -181,24 +202,36 @@ def main():
     )
     voice_button.grid(row=0, column=2, padx=(0, 8))
 
+    continuous_button = tk.Button(
+        bottom, text="SUREKLI DINLE", font=("Segoe UI", 9, "bold"),
+        bg="#286b59", fg="white", activebackground="#1d4e41",
+        activeforeground="white", relief="flat", padx=10, pady=11,
+        command=toggle_continuous_listening
+    )
+    continuous_button.grid(row=0, column=3, padx=(0, 8))
+
     send_button = tk.Button(
         bottom, text="GONDER", font=("Segoe UI", 11, "bold"),
         bg="#e5253a", fg="white", activebackground="#bd1d30",
         activeforeground="white", relief="flat", padx=20, pady=11,
         command=send_message
     )
-    send_button.grid(row=0, column=3)
+    send_button.grid(row=0, column=4)
 
     add_message(
         "REX",
         "Merhaba! Ben REX 2.5. Yazabilir veya MIKROFON dugmesine "
         "basarak Turkce komut verebilirsin. PC islemleri icin her "
-        "zaman once senden onay isterim. Ornek: Not defterini ac."
+        "zaman once senden onay isterim. Tek komut icin MIKROFON, "
+        "surekli dinleme icin SUREKLI DINLE dugmesini kullan. Ornek: "
+        "Not defterini ac."
     )
 
     try:
         knowledge, stoi, itos = load_rex()
-        voice_assistant = VoiceAssistant(voice_text_received, voice_error_received)
+        voice_assistant = VoiceAssistant(
+            voice_text_received, voice_error_received, update_continuous_state
+        )
         root.title("REX AI 2.5 - Hazir")
     except Exception as error:
         messagebox.showerror("REX Baslatma Hatasi", str(error))
