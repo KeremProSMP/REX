@@ -1,7 +1,8 @@
 import threading
 import tkinter as tk
+from pathlib import Path
 from tkinter import scrolledtext, messagebox
-from chat import load_rex, generate_answer
+from chat import load_rex, generate_answer, app_root
 from pc_control import find_action, run_action, describe_action
 from voice import VoiceAssistant, speak_async
 from web_search import search_web
@@ -44,8 +45,10 @@ def execute_pc_action(action):
     try:
         result = run_action(action)
         add_message("REX", result)
-        speak_async(result)
-    except Exception as error: add_message("HATA", str(error))
+        speak_async(result, on_done=voice_assistant.resume_continuous)
+    except Exception as error:
+        add_message("HATA", str(error))
+        voice_assistant.resume_continuous()
     finally: enable_send()
 
 def request_pc_permission(action):
@@ -54,21 +57,21 @@ def request_pc_permission(action):
     else:
         message = "Islem iptal edildi. Izinsiz islem yapmam."
         add_message("REX", message)
-        speak_async(message)
+        speak_async(message, on_done=voice_assistant.resume_continuous)
         enable_send()
 
 def show_answer(answer):
     add_message("REX", answer)
-    speak_async(answer)
+    speak_async(answer, on_done=voice_assistant.resume_continuous)
     enable_send()
 
 def show_error(error_text):
     add_message("HATA", error_text)
+    voice_assistant.resume_continuous()
     enable_send()
 
 def format_web_results(results):
-    if not results:
-        return "İnternette de sonuç bulamadım. Soruyu farklı kelimelerle tekrar sorabilir misin?"
+    if not results: return "İnternette de sonuç bulamadım. Soruyu farklı kelimelerle tekrar sorabilir misin?"
     lines = ["Bilgi bankamda yoktu; internette şu sonuçları buldum:"]
     for index, item in enumerate(results, 1):
         lines.append(f"{index}. {item['title']}")
@@ -104,6 +107,9 @@ def send_message(event=None):
     threading.Thread(target=generate_reply, args=(prompt,), daemon=True).start()
 
 def voice_text_received(text):
+    # Sürekli dinlemede REX cevap verirken mikrofonu duraklat; kendi sesini komut sanmasın.
+    if voice_assistant and voice_assistant.is_continuous:
+        voice_assistant.pause_continuous()
     def deliver():
         if not root.winfo_exists(): return
         add_message("Mikrofon", text)
@@ -117,6 +123,7 @@ def voice_error_received(error_text):
     def deliver():
         if not root.winfo_exists(): return
         add_message("SES HATASI", error_text)
+        voice_assistant.resume_continuous()
         enable_send()
     root.after(0, deliver)
 
@@ -129,8 +136,8 @@ def start_voice_command():
         enable_send()
 
 def draw_fox_logo(parent):
-    canvas = tk.Canvas(parent, width=58, height=58, bg="#171d2b", highlightthickness=0)
-    canvas.pack(side="left", padx=(18, 8), pady=8)
+    canvas = tk.Canvas(parent,width=58,height=58,bg="#171d2b",highlightthickness=0)
+    canvas.pack(side="left",padx=(18,8),pady=8)
     canvas.create_oval(3,3,55,55,fill="#090d16",outline="#ef233c",width=2)
     canvas.create_polygon(10,25,13,7,27,18,45,7,49,25,44,42,29,53,14,42,fill="#e51f36",outline="#ff596b")
     canvas.create_polygon(16,17,18,10,25,21,fill="#080b12")
@@ -142,17 +149,20 @@ def draw_fox_logo(parent):
     return canvas
 
 def main():
-    global root, chat_box, message_entry, send_button
-    global voice_button, continuous_button, voice_assistant, knowledge, stoi, itos
-    root = tk.Tk()
+    global root,chat_box,message_entry,send_button,voice_button,continuous_button,voice_assistant,knowledge,stoi,itos
+    root=tk.Tk()
     root.title("REX AI 3.0")
     root.geometry("1000x720")
     root.minsize(700,520)
     root.configure(bg="#10131c")
+    icon_path=app_root()/"assets"/"rex.ico"
+    if icon_path.is_file():
+        try: root.iconbitmap(str(icon_path))
+        except tk.TclError: pass
     root.grid_columnconfigure(0,weight=1)
     root.grid_rowconfigure(1,weight=1)
 
-    header = tk.Frame(root,bg="#171d2b",height=78)
+    header=tk.Frame(root,bg="#171d2b",height=78)
     header.grid(row=0,column=0,sticky="ew")
     header.grid_propagate(False)
     draw_fox_logo(header)
@@ -160,31 +170,31 @@ def main():
     tk.Label(header,text="REX 3.0 | Türkçe ses + internet araştırması + güvenli PC kontrolü",
              font=("Segoe UI",9),fg="#aab5cc",bg="#171d2b").pack(side="right",padx=16)
 
-    chat_box = scrolledtext.ScrolledText(root,font=("Segoe UI",11),bg="#171d2b",fg="white",
+    chat_box=scrolledtext.ScrolledText(root,font=("Segoe UI",11),bg="#171d2b",fg="white",
         insertbackground="white",wrap=tk.WORD,padx=15,pady=15,relief="flat",state="disabled")
     chat_box.grid(row=1,column=0,sticky="nsew",padx=18,pady=(15,8))
-    bottom = tk.Frame(root,bg="#20283a",padx=12,pady=12)
+    bottom=tk.Frame(root,bg="#20283a",padx=12,pady=12)
     bottom.grid(row=2,column=0,sticky="ew",padx=18,pady=(0,18))
     bottom.grid_columnconfigure(1,weight=1)
     tk.Label(bottom,text="MESAJIN:",font=("Segoe UI",10,"bold"),fg="#aab5cc",bg="#20283a").grid(row=0,column=0,padx=(0,10),pady=4)
-    message_entry = tk.Entry(bottom,font=("Segoe UI",13),bg="white",fg="#10131c",insertbackground="#10131c",relief="flat")
+    message_entry=tk.Entry(bottom,font=("Segoe UI",13),bg="white",fg="#10131c",insertbackground="#10131c",relief="flat")
     message_entry.grid(row=0,column=1,sticky="ew",ipady=12,padx=(0,10))
     message_entry.bind("<Return>",send_message)
 
-    voice_button = tk.Button(bottom,text="MIKROFON",font=("Segoe UI",10,"bold"),bg="#286b9b",fg="white",
+    voice_button=tk.Button(bottom,text="MIKROFON",font=("Segoe UI",10,"bold"),bg="#286b9b",fg="white",
         activebackground="#1e5278",activeforeground="white",relief="flat",padx=12,pady=11,command=start_voice_command)
     voice_button.grid(row=0,column=2,padx=(0,8))
-    continuous_button = tk.Button(bottom,text="SUREKLI DINLE",font=("Segoe UI",9,"bold"),bg="#286b59",fg="white",
+    continuous_button=tk.Button(bottom,text="SUREKLI DINLE",font=("Segoe UI",9,"bold"),bg="#286b59",fg="white",
         activebackground="#1d4e41",activeforeground="white",relief="flat",padx=10,pady=11,command=toggle_continuous_listening)
     continuous_button.grid(row=0,column=3,padx=(0,8))
-    send_button = tk.Button(bottom,text="GONDER",font=("Segoe UI",11,"bold"),bg="#e5253a",fg="white",
+    send_button=tk.Button(bottom,text="GONDER",font=("Segoe UI",11,"bold"),bg="#e5253a",fg="white",
         activebackground="#bd1d30",activeforeground="white",relief="flat",padx=20,pady=11,command=send_message)
     send_button.grid(row=0,column=4)
 
     add_message("REX","Merhaba! Ben REX 3.0. Türkçe konuşmayı daha iyi anlamak için Türkçe odaklı yeni ses motorunu kullanıyorum. Bilgi bankamda cevap yoksa internetten arayıp kaynakları gösteririm. PC işlemleri için her zaman önce senden onay isterim.")
     try:
-        knowledge,stoi,itos = load_rex()
-        voice_assistant = VoiceAssistant(voice_text_received,voice_error_received,update_continuous_state)
+        knowledge,stoi,itos=load_rex()
+        voice_assistant=VoiceAssistant(voice_text_received,voice_error_received,update_continuous_state)
         root.title("REX AI 3.0 - Hazır")
     except Exception as error:
         messagebox.showerror("REX Başlatma Hatası",str(error))
@@ -193,4 +203,4 @@ def main():
     message_entry.focus()
     root.mainloop()
 
-if __name__ == "__main__": main()
+if __name__=="__main__": main()
