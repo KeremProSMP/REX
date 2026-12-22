@@ -27,6 +27,7 @@ jobs:
         shell: pwsh
         run: |
           python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
           python -m pip install pyinstaller
 
       - name: REX bilgi tabanini ve komutlarini test et
@@ -34,7 +35,8 @@ jobs:
         run: |
           $env:PYTHONPATH = "model"
           python -c "from chat import load_rex, generate_answer; kb, s, i = load_rex(); a = generate_answer(kb, s, i, 'Python nedir?'); print(a); assert 'programlama dili' in a.lower()"
-          python -c "from pc_control import find_action; assert find_action('Not defterini ac') == 'not defteri'; print('PC kontrol testi basarili')"
+          python -c "from pc_control import find_action; assert find_action('Not defterini ac') == 'not defteri'; assert find_action('Google ac') == 'open_google'; assert find_action('Bilgisayari kilitle') == 'lock_pc'; print('PC kontrol testi basarili')"
+          python -c "from voice import VoiceAssistant, model_directory; print('Ses modulu testi basarili:', model_directory())"
 
       - name: REX EXE olustur
         shell: pwsh
@@ -60,7 +62,7 @@ jobs:
             throw "REX bilgi dosyasi pakete eklenemedi!"
           }
 
-          Write-Host "REX 2.3 uygulamasi hazir!"
+          Write-Host "REX 2.5 uygulamasi hazir!"
 
       - name: Inno Setup kur
         shell: pwsh
@@ -76,7 +78,7 @@ jobs:
           [Setup]
           AppId={{A2B7C9D1-REX-2026-0001}}
           AppName=REX AI
-          AppVersion=2.3.0
+          AppVersion=2.5.0
           AppPublisher=KeremProSMP
           DefaultDirName={autopf}\REX
           DefaultGroupName=REX AI
