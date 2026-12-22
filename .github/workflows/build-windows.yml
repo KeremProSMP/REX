@@ -64,6 +64,10 @@ jobs:
             throw "model/chat.py bulunamadi!"
           }
 
+          if (!(Test-Path "model/pc_control.py")) {
+            throw "model/pc_control.py bulunamadi!"
+          }
+
       - name: REX EXE olustur
         shell: pwsh
         run: |
@@ -73,15 +77,27 @@ jobs:
             --onedir `
             --windowed `
             --name REX `
+            --contents-directory "." `
             --add-data "artifacts;artifacts" `
             --collect-all torch `
             --hidden-import chat `
+            --hidden-import pc_control `
             --paths model `
             model/desktop.py
 
           if (!(Test-Path "dist/REX/REX.exe")) {
             throw "REX.exe olusturulamadi!"
           }
+
+          if (!(Test-Path "dist/REX/artifacts/rex-tiny-transformer.pt")) {
+            throw "Model EXE klasorune eklenemedi!"
+          }
+
+          if (!(Test-Path "dist/REX/artifacts/vocab.json")) {
+            throw "Vocab EXE klasorune eklenemedi!"
+          }
+
+          Write-Host "REX ve model dosyalari hazir!"
 
       - name: Inno Setup kur
         shell: pwsh
@@ -97,9 +113,9 @@ jobs:
           [Setup]
           AppId={{A2B7C9D1-REX-2026-0001}}
           AppName=REX AI
-          AppVersion=2.0.0
+          AppVersion=2.1.0
           AppPublisher=KeremProSMP
-          DefaultDirName={autopf}\REX AI
+          DefaultDirName={autopf}\REX
           DefaultGroupName=REX AI
           OutputDir=..\installer
           OutputBaseFilename=REX-Setup
@@ -134,7 +150,7 @@ jobs:
             throw "Kurulum dosyasi olusturulamadi!"
           }
 
-          Write-Host "REX Windows kurulumu basariyla olusturuldu!"
+          Write-Host "REX AI 2.1.0 kurulumu basariyla olusturuldu!"
 
       - name: REX Windows Installer yukle
         uses: actions/upload-artifact@v4
