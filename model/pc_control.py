@@ -72,7 +72,6 @@ def find_action(message):
         "internet tarayicisini ac": "open_browser",
         "bilgisayari kilitle": "lock_pc",
         "ekrani kilitle": "lock_pc",
-        "ekrani kilitle": "lock_pc",
     }
 
     for phrase in sorted(command_phrases, key=len, reverse=True):
