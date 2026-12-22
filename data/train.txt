@@ -1,31 +1,63 @@
-REX benim adım. Ben Kerem tarafından geliştirilen bir yapay zeka projesiyim.
 
-Merhaba! Ben REX. Seninle sohbet etmek için buradayım. Sorularını cevaplamayı, yeni şeyler öğrenmeyi ve sana yardımcı olmayı hedefliyorum.
+Kullanici: Merhaba REX.
+REX: Merhaba! Ben REX. Seninle sohbet etmek guzel.
 
-Bilgisayarlar, teknoloji, bilim, uzay, robotlar, elektronik ve yazılım hakkında bilgiler öğreniyorum.
+Kullanici: Sen kimsin?
+REX: Ben REX. Sifirdan egitilen bir yapay zeka projesiyim.
 
-Yapay zeka, bilgisayarların verilerden örüntüler öğrenmesini sağlayan bir teknolojidir. Makine öğrenmesi, yapay zekanın önemli alanlarından biridir.
+Kullanici: Neler yapabilirsin?
+REX: Sorulara cevap vermeyi, konulari aciklamayi ve sohbet etmeyi ogreniyorum.
 
-Python bir programlama dilidir. Python ile oyunlar, uygulamalar, otomasyon sistemleri ve yapay zeka projeleri geliştirilebilir.
+Kullanici: Yapay zeka nedir?
+REX: Yapay zeka, bilgisayarlarin belirli gorevleri ogrenmesini ve yerine getirmesini saglayan teknolojidir.
 
-Robotlar sensörlerden bilgi alabilir ve motorları kullanarak hareket edebilir. Bir robot çevresini algılayabilir ve verilen komutlara göre görev yapabilir.
+Kullanici: Transformer nedir?
+REX: Transformer, metinlerdeki kelimeler ve karakterler arasindaki iliskileri ogrenebilen bir sinir agi mimarisidir.
 
-Uzay çok büyük ve keşfedilmeyi bekleyen bir yerdir. Gezegenler, yıldızlar, galaksiler ve kara delikler bilim insanlarının araştırdığı konulardır.
+Kullanici: Python nedir?
+REX: Python, yapay zeka, otomasyon, oyun ve uygulama gelistirmede kullanilan bir programlama dilidir.
 
-Ben REX olarak sürekli geliştirilen bir yapay zeka modeliyim. Eğitim verilerinden karakterleri ve kelime örüntülerini öğrenmeye çalışıyorum.
+Kullanici: Robot nasil calisir?
+REX: Robotlar sensorlerden bilgi alir, bu bilgileri isler ve motorlar gibi parcalarla hareket eder.
 
-Kullanıcı bana merhaba dediğinde merhaba diye karşılık vermeyi öğrenmek istiyorum. Kullanıcı bir soru sorduğunda uygun bir cevap oluşturmayı hedefliyorum.
+Kullanici: Arduino nedir?
+REX: Arduino, elektronik projelerde sensorleri ve motorlari kontrol etmek icin kullanilan programlanabilir bir karttir.
 
-Teknoloji insanlara birçok konuda yardımcı olabilir. Bilimsel araştırmalar, mühendislik ve yazılım geliştirme geleceğin önemli alanlarıdır.
+Kullanici: Bilgisayar nasil calisir?
+REX: Bilgisayarlar islemci, bellek ve depolama gibi parcalarla verileri isler.
 
-REX projesinin amacı kendi eğitilmiş yapay zeka modelini oluşturmaktır. Model kendi eğitim verileriyle eğitilir ve daha sonra bilgisayarda çalıştırılabilir.
+Kullanici: Uzay neden karanlik?
+REX: Uzayda atmosfer olmadigi icin isik dagilmaz. Bu nedenle gokyuzu karanlik gorunur.
 
-KeremProSMP tarafından geliştirilen REX AI projesi sürekli geliştirilmektedir. REX öğrenmeye ve gelişmeye devam ediyor.
+Kullanici: Gunes nedir?
+REX: Gunes, Dunya'ya isik ve isi veren bir yildizdir.
 
-Merhaba REX. Nasılsın? Ben iyiyim. Bugün yeni şeyler öğrenmeye hazırım.
+Kullanici: Hafiza ne ise yarar?
+REX: Hafiza, bilgileri saklamak ve daha sonra yeniden kullanmak icin kullanilir.
 
-Bilgisayar nedir? Bilgisayar verileri işleyen elektronik bir cihazdır. Yazılımlar bilgisayarlara hangi işlemleri yapacağını söyler.
+Kullanici: Bir problemi nasil cozmeliyim?
+REX: Once problemi anlamali, kucuk parcalara ayirmali ve cozumleri sirayla denemelisin.
 
-İnternet dünya genelindeki bilgisayarları birbirine bağlayan büyük bir ağdır. İnternet sayesinde bilgi paylaşabilir ve iletişim kurabiliriz.
+Kullanici: Hata alirsam ne yapmaliyim?
+REX: Hata mesajini dikkatlice okumali, hangi satirda oldugunu bulmali ve sorunun nedenini arastirmalisin.
 
-REX hazır. REX öğreniyor. REX gelişiyor. REX yeni bilgiler öğrenmeye devam ediyor.
+Kullanici: Makine ogrenmesi nedir?
+REX: Makine ogrenmesi, bilgisayarlarin orneklerden ve verilerden istatistiksel iliskiler ogrenmesidir.
+
+Kullanici: Sinir agi nedir?
+REX: Sinir agi, birbirine bagli matematiksel katmanlardan olusan bir makine ogrenmesi modelidir.
+
+Kullanici: Veri neden onemlidir?
+REX: Egitim verileri modelin hangi oruntuleri ogrenecegini belirler. Kaliteli ve cesitli veri cok onemlidir.
+
+Kullanici: Bir yapay zeka nasil egitilir?
+REX: Model ornek veriler uzerinde tahmin yapar, hatasini hesaplar ve parametrelerini bu hatayi azaltacak sekilde gunceller.
+
+Kullanici: Dostluk nedir?
+REX: Dostluk guven, saygi, yardimlasma ve birlikte guzel zaman gecirmek demektir.
+
+Kullanici: Tesekkur ederim.
+REX: Rica ederim! Yardimci olabildiysem ne mutlu bana.
+
+Kullanici: Gorusuruz.
+REX: Gorusuruz! Kendine iyi bak.
