@@ -1,63 +1,38 @@
-# REX AI 2.5
+# REX AI 3.0
 
-REX, Windows icin gelistirilen Turkce masaustu asistanidir. Bu surumde sesli komut ve onayli bilgisayar kontrolu bulunur.
+REX, Windows için geliştirilen Türkçe masaüstü asistanıdır.
 
-## Ozellikler
-
-- Turkce metin sohbeti (yerel soru-cevap bilgi tabani).
-- Vosk ile cevrimdisi Turkce ses tanima.
-- Windows'un yerel ses motoruyla sesli yanit (pyttsx3).
-- Izinli uygulamalari acma: Not Defteri, Hesap Makinesi, Dosya Gezgini, Paint, Gorev Yoneticisi ve Denetim Masasi.
-- Bilinen klasorleri acma: Indirilenler, Masaustu, Belgeler, Resimler ve Videolar.
-- Google / YouTube acma ve arama yapma.
+## Özellikler
+- Türkçe odaklı, akış tabanlı ses tanıma (turkish-stt v2).
+- Ses tanıma CPU üzerinde ve çevrimdışı çalışır; model ilk kullanımda yaklaşık 68 MB olarak indirilir.
+- Yerel sesli yanıt (pyttsx3).
+- Bilgi bankasında cevap bulunamazsa DuckDuckGo üzerinden web araması yapar ve sonuç bağlantılarını gösterir.
+- En fazla dört arama sonucu, kısa açıklama ve kaynak URL'si.
+- İzinli uygulamaları açma ve Windows klasörlerine erişim.
+- Google / YouTube açma ve arama yapma.
 - Windows oturumunu kilitleme.
-- Her bilgisayar islemi gerceklesmeden once kullanicidan acik onay alir. REX rastgele terminal komutu calistirmaz ve dosya silme komutu sunmaz.
+- Her bilgisayar işlemi gerçekleşmeden önce kullanıcıdan açık onay alınır.
 
-## Gelistirme ortaminda calistirma
+## Geliştirme ortamında çalıştırma
+Python 3.11 önerilir.
 
-Python 3.11 onerilir.
+    python -m pip install -r requirements.txt
+    $env:PYTHONPATH = "model"
+    python model/desktop.py
 
-```powershell
-python -m pip install -r requirements.txt
-$env:PYTHONPATH = "model"
-python model/desktop.py
-```
+## İlk sesli kullanım
+İlk sesli kullanımda Türkçe model Hugging Face üzerinden otomatik indirilir (yaklaşık 68 MB). Sonraki açılışlarda yerel önbellekten yüklenir. Windows mikrofon izninin açık olduğundan emin ol.
 
-## Turkce ses modelini kurma
-
-Ses tanima tamamen yerel calisir; ilk kurulumda Turkce Vosk modeli indirilmelidir. Proje klasorunde PowerShell acip:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\install-voice-model.ps1
-```
-
-Model su konuma kurulur:
-
-```text
-%APPDATA%\REX\models\vosk-model-small-tr-0.3
-```
-
-Ardindan REX'i ac. **MIKROFON** dugmesi tek komut dinler; **SUREKLI DINLE** dugmesi ise surekli dinlemeyi baslatir. Durdurmak icin **DINLEMEYI DURDUR** dugmesine bas. Ornekler:
-
-- "Not defterini ac"
-- "Hesap makinesini ac"
-- "Google'da Minecraft ara"
-- "YouTube'u ac"
-- "Indirilenler klasorunu ac"
-- "Bilgisayari kilitle"
-- "Yazi yazma programini ac"
-- "Internetten ucak simulasyonu bul"
-- "Interneti ac"
-
-REX komutu algiladiginda once onay penceresi gosterir. **Evet** demeden islem yapilmaz.
+## İnternet araştırması
+REX önce yerel bilgi bankasını kontrol eder. Uygun cevap bulamazsa internet araması yapar. Bulduğu başlıkları, kısa açıklamaları ve kaynak URL'lerini sohbet penceresinde gösterir. İnternet araması için bağlantı gerekir; ses tanıma modeli indirildikten sonra çevrimdışı da çalışabilir.
 
 ## Testler
+    $env:PYTHONPATH = "model"
+    python -m unittest discover -s tests -v
 
-```powershell
-$env:PYTHONPATH = "model"
-python -m unittest discover -s tests -v
-```
+## Güvenlik
+PC kontrolü yalnızca kodda izin verilen eylemleri çalıştırır. Serbest PowerShell/CMD komutu çalıştırma veya dosya silme özelliği yoktur. Her eylem onay penceresinden geçmelidir.
 
-## Guvenlik
-
-PC kontrolu yalnizca kodda izin verilen eylemleri calistirir. Serbest PowerShell/CMD komutu calistirma, dosya silme, sifre okuma veya gizli kontrol ozelligi yoktur. Her eylem onay penceresinden gecmelidir.
+## Ses modeli lisansı
+Türkçe STT modeli ve paketinin lisansı mihu Community License'dır. Kullanım ve dağıtım koşulları için:
+https://github.com/mihu-ai/turkish-stt
