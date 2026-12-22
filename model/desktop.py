@@ -1,13 +1,10 @@
 
-import sys
 import threading
-from pathlib import Path
 import tkinter as tk
 from tkinter import scrolledtext, messagebox
 
 from chat import load_rex, generate_answer
-from pc_control import find_action, run_action
-
+from pc_control import find_action, run_action, describe_action
 
 model = None
 stoi = {}
@@ -27,6 +24,9 @@ def add_message(sender, message):
 
 
 def enable_send():
+    if root is None or not root.winfo_exists():
+        return
+
     send_button.configure(state="normal")
     message_entry.configure(state="normal")
     message_entry.focus()
@@ -34,12 +34,35 @@ def enable_send():
 
 def execute_pc_action(action):
     try:
-        result = run_action(action)
-        add_message("REX", result)
+        add_message("REX", run_action(action))
     except Exception as error:
         add_message("HATA", str(error))
     finally:
         enable_send()
+
+
+def request_pc_permission(action):
+    approved = messagebox.askyesno(
+        "REX - Islem Onayi",
+        describe_action(action)
+        + "\n\nBu islemi gerceklestirmeme izin veriyor musun?"
+    )
+
+    if approved:
+        execute_pc_action(action)
+    else:
+        add_message("REX", "Islem iptal edildi. Izinsiz islem yapmam.")
+        enable_send()
+
+
+def show_answer(answer):
+    add_message("REX", answer)
+    enable_send()
+
+
+def show_error(error_text):
+    add_message("HATA", error_text)
+    enable_send()
 
 
 def generate_reply(prompt):
@@ -47,38 +70,26 @@ def generate_reply(prompt):
         action = find_action(prompt)
 
         if action is not None:
-            if isinstance(action, tuple):
-                description = f"Google'da su aramayi yapmam isteniyor:\n{action[1]}"
-            else:
-                description = f"{action} uygulamasini acmam isteniyor."
-
-            def ask_permission():
-                approved = messagebox.askyesno(
-                    "REX - Islem Onayi",
-                    description + "\n\nBu islemi gerceklestirmeme izin veriyor musun?"
-                )
-
-                if approved:
-                    execute_pc_action(action)
-                else:
-                    add_message("REX", "Islem iptal edildi. Izinsiz islem yapmam.")
-
-            root.after(0, ask_permission)
+            root.after(
+                0,
+                lambda selected=action: request_pc_permission(selected)
+            )
             return
 
         answer = generate_answer(model, stoi, itos, prompt)
 
         root.after(
             0,
-            lambda: add_message("REX", answer)
+            lambda result=answer: show_answer(result)
         )
 
     except Exception as error:
+        error_text = str(error)
+
         root.after(
             0,
-            lambda: add_message("HATA", str(error))
+            lambda result=error_text: show_error(result)
         )
-        root.after(0, enable_send)
 
 
 def send_message(event=None):
@@ -105,7 +116,7 @@ def main():
     global model, stoi, itos
 
     root = tk.Tk()
-    root.title("REX AI 2.1")
+    root.title("REX AI 2.2")
     root.geometry("950x700")
     root.minsize(650, 500)
     root.configure(bg="#10131c")
@@ -127,7 +138,7 @@ def main():
 
     tk.Label(
         header,
-        text="REX 2.1 | Turkce yapay zeka",
+        text="REX 2.2 | Turkce yapay zeka + PC kontrol",
         font=("Segoe UI", 10),
         fg="#aab5cc",
         bg="#171d2b"
@@ -145,6 +156,7 @@ def main():
         relief="flat",
         state="disabled"
     )
+
     chat_box.grid(
         row=1,
         column=0,
@@ -153,12 +165,7 @@ def main():
         pady=(15, 8)
     )
 
-    bottom = tk.Frame(
-        root,
-        bg="#20283a",
-        padx=12,
-        pady=12
-    )
+    bottom = tk.Frame(root, bg="#20283a", padx=12, pady=12)
     bottom.grid(
         row=2,
         column=0,
@@ -185,6 +192,7 @@ def main():
         insertbackground="#10131c",
         relief="flat"
     )
+
     message_entry.grid(
         row=0,
         column=1,
@@ -192,6 +200,7 @@ def main():
         ipady=12,
         padx=(0, 10)
     )
+
     message_entry.bind("<Return>", send_message)
 
     send_button = tk.Button(
@@ -207,16 +216,19 @@ def main():
         pady=11,
         command=send_message
     )
+
     send_button.grid(row=0, column=2)
 
     add_message(
         "REX",
-        "Merhaba! Ben REX 2.1. Sana nasil yardim edebilirim?"
+        "Merhaba! Ben REX 2.2. Sana nasil yardim edebilirim?\n"
+        "Ornek: Not Defteri ac, Indirilenleri ac, Google'da ara Python."
     )
 
     try:
         model, stoi, itos = load_rex()
-        root.title("REX AI 2.1 - Hazir")
+        root.title("REX AI 2.2 - Hazir")
+
     except Exception as error:
         messagebox.showerror("REX Model Hatasi", str(error))
         root.destroy()
