@@ -26,6 +26,8 @@ chat_box = message_entry = send_button = voice_button = continuous_button = None
 voice_assistant = None
 page_host = sidebar = status_label = None
 current_page = "Sohbet"
+jarvis_mode = False
+jarvis_mode_button = None
 nav_buttons = {}
 busy = False
 message_history = []
@@ -196,7 +198,7 @@ def voice_text_received(text):
     def deliver():
         if not root.winfo_exists():
             return
-        show_page("Sohbet")
+        show_page("Jarvis" if jarvis_mode else "Sohbet")
         add_message("Mikrofon", text)
         message_entry.delete(0, tk.END)
         message_entry.insert(0, text)
@@ -260,6 +262,8 @@ def show_page(page):
         build_tools_page()
     elif page == "Görsel":
         build_image_page()
+    elif page == "Jarvis":
+        build_jarvis_page()
     elif page == "Ayarlar":
         build_settings_page()
     else:
@@ -307,6 +311,63 @@ def build_chat_page():
     voice_button.grid(row=0, column=1, padx=(0, 7))
     continuous_button = make_button(composer, "◉  Sürekli dinle",
                                     toggle_continuous_listening)
+    continuous_button.grid(row=0, column=2, padx=(0, 7))
+    send_button = make_button(composer, "Gönder  ➤", send_message, RED)
+    send_button.grid(row=0, column=3)
+    message_entry.focus()
+
+
+def toggle_jarvis_mode():
+    global jarvis_mode
+    jarvis_mode = not jarvis_mode
+    if jarvis_mode:
+        show_page("Jarvis")
+    else:
+        show_page("Sohbet")
+    if jarvis_mode_button is not None and jarvis_mode_button.winfo_exists():
+        jarvis_mode_button.configure(
+            text="◈  REX MODU" if jarvis_mode else "◉  JARVIS MODU",
+            bg=RED if jarvis_mode else PANEL_2
+        )
+
+
+def build_jarvis_page():
+    """Voice-first Jarvis workspace; uses the same chat and permission pipeline."""
+    global chat_box, message_entry, send_button, voice_button, continuous_button
+    page_host.grid_rowconfigure(1, weight=1)
+    page_host.grid_columnconfigure(0, weight=1)
+    intro = tk.Frame(page_host, bg=BG)
+    intro.grid(row=0, column=0, sticky="ew", padx=28, pady=(22, 12))
+    tk.Label(intro, text="JARVIS MODE  •  SESLİ ASİSTAN", bg=BG, fg=RED,
+             font=("Segoe UI", 9, "bold")).pack(anchor="w")
+    tk.Label(intro, text="Dinliyorum. Nasıl yardımcı olayım?", bg=BG, fg=TEXT,
+             font=("Segoe UI", 22, "bold")).pack(anchor="w", pady=(3, 2))
+    tk.Label(intro, text="Mikrofonla konuş, yanıtları sesli dinle. Bilgisayar işlemleri yine izninle yapılır.",
+             bg=BG, fg=MUTED, font=("Segoe UI", 10)).pack(anchor="w")
+    chat_box = scrolledtext.ScrolledText(
+        page_host, font=("Segoe UI", 11), bg=PANEL, fg=TEXT,
+        insertbackground=TEXT, wrap=tk.WORD, padx=20, pady=18,
+        relief="flat", bd=0, state="disabled"
+    )
+    chat_box.grid(row=1, column=0, sticky="nsew", padx=28, pady=(4, 12))
+    chat_box.tag_config("user_name", foreground="#72aaff", font=("Segoe UI", 10, "bold"))
+    chat_box.tag_config("user", foreground="#eaf1ff", spacing3=8)
+    chat_box.tag_config("rex_name", foreground="#ff6578", font=("Segoe UI", 10, "bold"))
+    chat_box.tag_config("rex", foreground="#e0e8f8", spacing3=8)
+    chat_box.tag_config("error_name", foreground="#ff9b69", font=("Segoe UI", 10, "bold"))
+    chat_box.tag_config("error", foreground="#ffd0bb", spacing3=8)
+    for old_sender, old_message in message_history:
+        _render_message(old_sender, old_message)
+    composer = tk.Frame(page_host, bg=PANEL, padx=12, pady=12)
+    composer.grid(row=2, column=0, sticky="ew", padx=28, pady=(0, 24))
+    composer.grid_columnconfigure(0, weight=1)
+    message_entry = tk.Entry(composer, font=("Segoe UI", 12), bg="#f4f7ff",
+                             fg="#111827", insertbackground="#111827", relief="flat", bd=0)
+    message_entry.grid(row=0, column=0, sticky="ew", padx=(0, 10), ipady=12)
+    message_entry.bind("<Return>", send_message)
+    voice_button = make_button(composer, "🎙  Konuş", start_voice_command, BLUE)
+    voice_button.grid(row=0, column=1, padx=(0, 7))
+    continuous_button = make_button(composer, "◉  Sürekli dinle", toggle_continuous_listening, GREEN)
     continuous_button.grid(row=0, column=2, padx=(0, 7))
     send_button = make_button(composer, "Gönder  ➤", send_message, RED)
     send_button.grid(row=0, column=3)
@@ -502,7 +563,7 @@ def draw_fox_logo(parent):
 
 
 def build_shell():
-    global sidebar, page_host, status_label
+    global sidebar, page_host, status_label, jarvis_mode_button
     root.configure(bg=BG)
     root.grid_columnconfigure(1, weight=1)
     root.grid_rowconfigure(1, weight=1)
@@ -549,7 +610,14 @@ def build_shell():
              font=("Segoe UI", 10)).pack(side="left", padx=24, pady=16)
     status_label = tk.Label(topbar, text="Çevrimiçi • Hazır", bg="#111a2d",
                             fg=GREEN, font=("Segoe UI", 9, "bold"))
-    status_label.pack(side="right", padx=24)
+    status_label.pack(side="right", padx=(12, 22))
+    jarvis_mode_button = tk.Button(
+        topbar, text="◉  JARVIS MODU", command=toggle_jarvis_mode,
+        bg=RED, fg="white", activebackground="#c92d43", activeforeground="white",
+        relief="flat", bd=0, cursor="hand2",
+        font=("Segoe UI", 9, "bold"), padx=15, pady=8
+    )
+    jarvis_mode_button.pack(side="right", padx=(0, 8), pady=8)
 
     page_host = tk.Frame(root, bg=BG)
     page_host.grid(row=1, column=1, sticky="nsew")
