@@ -152,15 +152,21 @@ def generate_reply(prompt):
         if action is not None:
             root.after(0, lambda selected=action: request_pc_permission(selected))
             return
-        answer = chat_with_ai(prompt)
-        if not answer:
-            answer = generate_answer(knowledge, stoi, itos, prompt)
+        answer = generate_answer(knowledge, stoi, itos, prompt)
         if answer.startswith("Bilgi bankamda bulamadim."):
             try:
                 answer = research_web(prompt)
+                if answer.startswith("İnternet aramasında sonuç bulunamadı."):
+                    cloud_answer = chat_with_ai(prompt)
+                    if cloud_answer:
+                        answer = cloud_answer + "\\n\\nNot: Bu yanıt web kaynağıyla doğrulanamadı."
             except Exception as web_error:
-                answer = ("Bilgi bankamda cevap bulamadım ve internet araştırması başarısız oldu. "
-                          "Bağlantını kontrol et. Ayrıntı: " + str(web_error))
+                cloud_answer = chat_with_ai(prompt)
+                if cloud_answer:
+                    answer = cloud_answer + "\\n\\nNot: Web araştırması yapılamadığı için bu yanıt kaynaklarla doğrulanamadı."
+                else:
+                    answer = ("İnternet araştırması başarısız oldu. Bağlantını kontrol et. Ayrıntı: "
+                              + str(web_error))
         root.after(0, lambda result=answer: show_answer(result))
     except Exception as error:
         root.after(0, lambda result=str(error): show_error(result))
@@ -382,8 +388,9 @@ def generate_image_from_ui(prompt, status, preview, path_label, button):
                 button.configure(state="normal", text="✦  Görsel oluştur")
         root.after(0, display)
     except Exception as error:
+        error_text = str(error)
         def show_error():
-            status.configure(text=str(error), fg=RED)
+            status.configure(text=error_text, fg=RED)
             button.configure(state="normal", text="✦  Görsel oluştur")
         root.after(0, show_error)
 
