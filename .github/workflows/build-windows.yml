@@ -47,7 +47,7 @@ jobs:
           pyinstaller --noconfirm --clean --onedir --windowed --name REX --icon "assets/rex.ico" --contents-directory "." --add-data "data;data" --add-data "assets;assets" --hidden-import chat --hidden-import pc_control --hidden-import voice --hidden-import web_search --hidden-import ai_services --collect-all bs4 --collect-all requests --collect-all mihu_stt --collect-all sherpa_onnx --collect-all huggingface_hub --collect-all numpy --collect-all soundfile --collect-all sounddevice --collect-all pyttsx3 --collect-all ddgs --collect-all damga --paths model model/desktop.py
           if (!(Test-Path "dist/REX/REX.exe")) { throw "REX.exe olusturulamadi!" }
           if (!(Test-Path "dist/REX/data/train.txt")) { throw "REX bilgi dosyasi pakete eklenemedi!" }
-          Write-Host "REX 3.1 uygulamasi hazir!"
+          Write-Host "REX 3.2 uygulamasi hazir!"
       - name: Inno Setup kur
         shell: pwsh
         run: choco install innosetup -y --no-progress
@@ -88,7 +88,7 @@ jobs:
           if (!(Test-Path $iscc)) { throw "Inno Setup bulunamadi!" }
           & $iscc installer\REX.iss
           if (!(Test-Path "installer/REX-Setup.exe")) { throw "Kurulum dosyasi olusturulamadi!" }
-          Write-Host "REX AI 3.1 kurulumu basariyla olusturuldu!"
+          Write-Host "REX AI 3.2 kurulumu basariyla olusturuldu!"
       - name: REX Windows Installer yukle
         uses: actions/upload-artifact@v4
         with:
