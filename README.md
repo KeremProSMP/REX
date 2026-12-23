@@ -1,17 +1,25 @@
-# REX AI 3.1
+# REX AI 3.2
 
-REX 3.1, REX Studios tarafından geliştirilen Türkçe masaüstü asistanıdır. Yenilenen arayüzünde Sohbet, Araçlar, Ayarlar ve Hakkında bölümleri bulunur.
+REX 3.2, REX Studios tarafından geliştirilen Türkçe masaüstü asistanıdır. Sohbet, Araçlar, Görsel Stüdyosu, Ayarlar ve Hakkında bölümleri bulunur.
 
-## Arayüz 3.1\n- Sol gezinme menüsü: Sohbet, Araçlar, Ayarlar ve Hakkında.\n- Hızlı işlem kartları ve daha düzenli sohbet ekranı.\n- Sayfalar arasında geçerken sohbet geçmişi korunur.\n- REX Studios markalaması.\n\n## Özellikler
-- Türkçe odaklı, akış tabanlı ses tanıma (turkish-stt v2).
-- Ses tanıma CPU üzerinde ve çevrimdışı çalışır; model ilk kullanımda yaklaşık 68 MB olarak indirilir.
-- Yerel sesli yanıt (pyttsx3).
-- Bilgi bankasında cevap bulunamazsa DuckDuckGo üzerinden web araması yapar ve sonuç bağlantılarını gösterir.
-- En fazla dört arama sonucu, kısa açıklama ve kaynak URL'si.
-- İzinli uygulamaları açma ve Windows klasörlerine erişim.
-- Google / YouTube açma ve arama yapma.
-- Windows oturumunu kilitleme.
-- Her bilgisayar işlemi gerçekleşmeden önce kullanıcıdan açık onay alınır.
+## Özellikler
+- Yenilenmiş koyu temalı çok bölümlü masaüstü arayüzü.
+- Türkçe ses tanıma ve yerel sesli yanıt.
+- Yerel bilgi bankası eşleşmezse DuckDuckGo ile web araması.
+- Bulunan web sayfalarının içeriklerini indirme ve ilgili metinleri çıkarma.
+- Pollinations API anahtarı eklenirse kaynakları kullanan AI araştırma özeti.
+- Pollinations API anahtarıyla metinden görsel üretimi; dosyalar Resimler/REX klasörüne kaydedilir.
+- API anahtarı yalnızca Windows kullanıcısının %APPDATA%/REX/settings.json dosyasında saklanır; GitHub deposuna veya EXE içine gömülmez.
+- İzinli uygulamaları açma, web arama ve Windows klasörlerine erişim.
+- Her bilgisayar işlemi öncesinde kullanıcıdan açık onay alınır.
+
+## AI ve görsel üretimini etkinleştirme
+1. https://enter.pollinations.ai/keys adresinden Pollinations gizli API anahtarı al.
+2. REX'i aç ve Ayarlar bölümüne gir.
+3. "API anahtarını ayarla" düğmesine basıp anahtarı ekle.
+4. Görsel bölümünden görsel açıklaması yazıp üret.
+
+API sağlayıcısının kullanım koşulları, erişim sınırları ve olası ücretleri geçerlidir. Anahtar eklenmezse REX web sayfalarını arayıp ilgili metinleri gösterir; otomatik AI sentezi ve görsel üretimi etkin olmaz.
 
 ## Geliştirme ortamında çalıştırma
 Python 3.11 önerilir.
@@ -21,18 +29,15 @@ Python 3.11 önerilir.
     python model/desktop.py
 
 ## İlk sesli kullanım
-İlk sesli kullanımda Türkçe model Hugging Face üzerinden otomatik indirilir (yaklaşık 68 MB). Sonraki açılışlarda yerel önbellekten yüklenir. Windows mikrofon izninin açık olduğundan emin ol.
-
-## İnternet araştırması
-REX önce yerel bilgi bankasını kontrol eder. Uygun cevap bulamazsa internet araması yapar. Bulduğu başlıkları, kısa açıklamaları ve kaynak URL'lerini sohbet penceresinde gösterir. İnternet araması için bağlantı gerekir; ses tanıma modeli indirildikten sonra çevrimdışı da çalışabilir.
+İlk sesli kullanımda Türkçe model otomatik indirilir. Windows mikrofon izninin açık olduğundan emin ol.
 
 ## Testler
     $env:PYTHONPATH = "model"
     python -m unittest discover -s tests -v
 
 ## Güvenlik
-PC kontrolü yalnızca kodda izin verilen eylemleri çalıştırır. Serbest PowerShell/CMD komutu çalıştırma veya dosya silme özelliği yoktur. Her eylem onay penceresinden geçmelidir.
+REX yalnızca kodda izin verilen eylemleri çalıştırır. Serbest PowerShell/CMD komutu çalıştırma veya dosya silme özelliği yoktur. Her eylem onay penceresinden geçer.
 
 ## Ses modeli lisansı
-Türkçe STT modeli ve paketinin lisansı mihu Community License'dır. Kullanım ve dağıtım koşulları için:
+Türkçe STT modelinin kullanım ve dağıtım koşulları:
 https://github.com/mihu-ai/turkish-stt
