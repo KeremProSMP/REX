@@ -38,7 +38,7 @@ jobs:
           python -c "from chat import load_rex, generate_answer; kb,s,i=load_rex(); assert 'programlama dili' in generate_answer(kb,s,i,'Python nedir?').lower()"
           python -c "from chat import load_rex, generate_answer; kb,s,i=load_rex(); assert 'internetten arastiriyorum' in generate_answer(kb,s,i,'Mars gezegeninde hava nasil?').lower(); print('Web arama yonlendirmesi OK')"
           python -c "from pc_control import find_action; assert find_action('Not defterini ac') == 'not defteri'; assert find_action('Google ac') == 'open_google'; assert find_action('Bilgisayari kilitle') == 'lock_pc'; print('PC kontrol testi OK')"
-          python -c "from voice import VoiceAssistant, check_voice_dependencies; print('Ses modulu import testi:', check_voice_dependencies())"
+          python -c "from voice import VoiceAssistant, check_voice_dependencies; missing=check_voice_dependencies(); print('Ses modulu import testi:', missing); assert not missing, 'Ses paketleri eksik: ' + ', '.join(missing)"
           python -c "import ai_services; print('AI services import OK')"
           python -m unittest discover -s tests -v
       - name: REX EXE olustur
