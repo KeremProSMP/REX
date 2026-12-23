@@ -1,11 +1,12 @@
 """REX AI 3.1 - redesigned desktop interface."""
 import threading
 import tkinter as tk
-from tkinter import scrolledtext, messagebox
+from tkinter import scrolledtext, messagebox, simpledialog
 from chat import load_rex, generate_answer, app_root
 from pc_control import find_action, run_action, describe_action
 from voice import VoiceAssistant, speak_async
 from web_search import search_web
+from ai_services import chat_with_ai, research_web, generate_image, get_api_key, set_api_key
 
 BG = "#0b1020"
 SIDEBAR = "#10182b"
@@ -151,12 +152,14 @@ def generate_reply(prompt):
         if action is not None:
             root.after(0, lambda selected=action: request_pc_permission(selected))
             return
-        answer = generate_answer(knowledge, stoi, itos, prompt)
+        answer = chat_with_ai(prompt)
+        if not answer:
+            answer = generate_answer(knowledge, stoi, itos, prompt)
         if answer.startswith("Bilgi bankamda bulamadim."):
             try:
-                answer = format_web_results(search_web(prompt))
+                answer = research_web(prompt)
             except Exception as web_error:
-                answer = ("Bilgi bankamda cevap bulamadım ve internet araması başarısız oldu. "
+                answer = ("Bilgi bankamda cevap bulamadım ve internet araştırması başarısız oldu. "
                           "Bağlantını kontrol et. Ayrıntı: " + str(web_error))
         root.after(0, lambda result=answer: show_answer(result))
     except Exception as error:
@@ -249,6 +252,8 @@ def show_page(page):
         build_chat_page()
     elif page == "Araçlar":
         build_tools_page()
+    elif page == "Görsel":
+        build_image_page()
     elif page == "Ayarlar":
         build_settings_page()
     else:
@@ -340,6 +345,89 @@ def build_tools_page():
                     PANEL_2).pack(anchor="w", pady=(13, 0))
 
 
+
+def configure_api_key():
+    current = get_api_key()
+    value = simpledialog.askstring(
+        "REX AI bağlantısı",
+        "Pollinations gizli API anahtarını gir. Anahtarın yalnızca bu bilgisayardaki Windows kullanıcı hesabında saklanır.\n\nAnahtar almak için: https://enter.pollinations.ai/keys\n\nBoş bırakırsan mevcut anahtar silinir.",
+        initialvalue=current,
+        show="*"
+    )
+    if value is None:
+        return
+    try:
+        set_api_key(value)
+        messagebox.showinfo("REX AI", "API anahtarı kaydedildi." if value.strip() else "API anahtarı silindi.")
+    except Exception as error:
+        messagebox.showerror("REX AI", str(error))
+
+
+def generate_image_from_ui(prompt, status, preview, path_label, button):
+    try:
+        path = generate_image(prompt)
+        def display():
+            try:
+                from PIL import Image, ImageTk
+                image = Image.open(path)
+                image.thumbnail((620, 430))
+                photo = ImageTk.PhotoImage(image)
+                preview.configure(image=photo, text="")
+                preview.image = photo
+                path_label.configure(text=f"Kaydedildi: {path}")
+                button.configure(state="normal", text="✦  Görsel oluştur")
+                status.configure(text="Görsel hazır!", fg=GREEN)
+            except Exception as error:
+                status.configure(text="Görsel kaydedildi; önizleme açılamadı: " + str(error), fg=RED)
+                button.configure(state="normal", text="✦  Görsel oluştur")
+        root.after(0, display)
+    except Exception as error:
+        def show_error():
+            status.configure(text=str(error), fg=RED)
+            button.configure(state="normal", text="✦  Görsel oluştur")
+        root.after(0, show_error)
+
+
+def build_image_page():
+    page_host.grid_columnconfigure(0, weight=1)
+    page_host.grid_rowconfigure(3, weight=1)
+    tk.Label(page_host, text="YARATICI STÜDYO", bg=BG, fg=RED,
+             font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=28, pady=(24, 4))
+    tk.Label(page_host, text="Hayal et. REX çizsin.", bg=BG, fg=TEXT,
+             font=("Segoe UI", 22, "bold")).pack(anchor="w", padx=28)
+    tk.Label(page_host, text="Türkçe veya İngilizce ayrıntılı bir görsel açıklaması yaz.",
+             bg=BG, fg=MUTED, font=("Segoe UI", 10)).pack(anchor="w", padx=28, pady=(4, 14))
+    panel = tk.Frame(page_host, bg=PANEL, padx=16, pady=15)
+    panel.pack(fill="x", padx=28)
+    tk.Label(panel, text="Görsel açıklaması", bg=PANEL, fg=TEXT,
+             font=("Segoe UI", 10, "bold")).pack(anchor="w")
+    prompt_entry = tk.Entry(panel, font=("Segoe UI", 11), bg="#f4f7ff",
+                            fg="#111827", relief="flat", bd=0)
+    prompt_entry.pack(fill="x", pady=(8, 10), ipady=11)
+    prompt_entry.insert(0, "Fütüristik kırmızı siyah bir tilki maskotu, sinematik ışık, yüksek detay")
+    status = tk.Label(panel, text="Görsel oluşturmak için Pollinations API anahtarı gerekir.",
+                      bg=PANEL, fg=MUTED, font=("Segoe UI", 9))
+    status.pack(anchor="w", pady=(0, 8))
+    preview = tk.Label(page_host, text="Görselin burada görünecek", bg=PANEL,
+                       fg=MUTED, font=("Segoe UI", 13), padx=20, pady=20)
+    preview.pack(fill="both", expand=True, padx=28, pady=(14, 8))
+    path_label = tk.Label(page_host, text="", bg=BG, fg=GREEN,
+                          font=("Segoe UI", 8), wraplength=750)
+    path_label.pack(anchor="w", padx=28, pady=(0, 8))
+    def start():
+        prompt = prompt_entry.get().strip()
+        if len(prompt) < 4:
+            messagebox.showwarning("REX Görsel", "Lütfen daha ayrıntılı bir açıklama yaz.")
+            return
+        button.configure(state="disabled", text="Oluşturuluyor…")
+        status.configure(text="REX görseli hazırlıyor. Bu işlem biraz sürebilir…", fg=BLUE)
+        threading.Thread(target=generate_image_from_ui,
+                         args=(prompt, status, preview, path_label, button),
+                         daemon=True).start()
+    button = make_button(panel, "✦  Görsel oluştur", start, RED)
+    button.pack(anchor="w")
+
+
 def build_settings_page():
     page_host.grid_columnconfigure(0, weight=1)
     tk.Label(page_host, text="KİŞİSELLEŞTİRME", bg=BG, fg=RED,
@@ -366,6 +454,9 @@ def build_settings_page():
     setting_card("Sürekli dinleme",
                  "Etkinleştirildiğinde REX seni dinler. Durdurmak istediğinde sohbet ekranından kapatabilirsin.",
                  "Sohbete git", lambda: show_page("Sohbet"))
+    setting_card("REX AI bağlantısı",
+                 "Pollinations API anahtarını güvenli şekilde yalnızca bu Windows kullanıcı hesabında saklar. Anahtar olmadan otomatik AI sentezi ve yeni görsel üretimi çalışmaz.",
+                 "API anahtarını ayarla", configure_api_key)
     setting_card("İnternet araştırması",
                  "Bilgi bankasında cevap bulunamazsa web araması yapar ve bulunan kaynakları gösterir.",
                  "Bilgi", lambda: messagebox.showinfo("İnternet araştırması",
@@ -386,7 +477,7 @@ def build_about_page():
              font=("Segoe UI", 13, "bold")).pack(pady=(0, 8))
     tk.Label(center, text="Kişisel masaüstü asistanın", bg=BG, fg=MUTED,
              font=("Segoe UI", 11)).pack()
-    tk.Label(center, text="Sürüm 3.1.0  •  Türkçe AI  •  Sesli kontrol  •  Web araştırması",
+    tk.Label(center, text="Sürüm 3.2.0  •  Türkçe AI  •  Sesli kontrol  •  Web araştırması  •  Görsel üretimi",
              bg=BG, fg=MUTED, font=("Segoe UI", 9)).pack(pady=(18, 4))
     tk.Label(center, text="Bilgisayarındaki işlemler senin izninle yapılır.",
              bg=BG, fg=GREEN, font=("Segoe UI", 10, "bold")).pack()
@@ -425,7 +516,7 @@ def build_shell():
     tk.Label(sidebar, text="ÇALIŞMA ALANI", bg=SIDEBAR, fg="#71819e",
              font=("Segoe UI", 8, "bold")).pack(anchor="w", padx=18, pady=(25, 8))
     nav_buttons.clear()
-    for name, symbol in [("Sohbet", "◈"), ("Araçlar", "⌘"), ("Ayarlar", "⚙"), ("Hakkında", "ⓘ")]:
+    for name, symbol in [("Sohbet", "◈"), ("Araçlar", "⌘"), ("Görsel", "✦"), ("Ayarlar", "⚙"), ("Hakkında", "ⓘ")]:
         button = tk.Button(sidebar, text=f"   {symbol}    {name}", anchor="w",
                            bg=PANEL_2 if name == "Sohbet" else SIDEBAR,
                            fg=TEXT if name == "Sohbet" else MUTED,
@@ -441,7 +532,7 @@ def build_shell():
     tk.Frame(footer, bg="#283650", height=1).pack(fill="x", pady=(0, 12))
     tk.Label(footer, text="●  REX hazır", bg=SIDEBAR, fg=GREEN,
              font=("Segoe UI", 9, "bold")).pack(anchor="w")
-    tk.Label(footer, text="Sürüm 3.1.0", bg=SIDEBAR, fg=MUTED,
+    tk.Label(footer, text="Sürüm 3.2.0", bg=SIDEBAR, fg=MUTED,
              font=("Segoe UI", 8)).pack(anchor="w", pady=(4, 0))
 
     topbar = tk.Frame(root, bg="#111a2d", height=54)
@@ -460,7 +551,7 @@ def build_shell():
 def main():
     global root, voice_assistant, knowledge, stoi, itos
     root = tk.Tk()
-    root.title("REX AI 3.1 • REX Studios")
+    root.title("REX AI 3.2 • REX Studios")
     root.geometry("1180x780")
     root.minsize(900, 620)
     icon_path = app_root() / "assets" / "rex.ico"
@@ -475,7 +566,7 @@ def main():
         voice_assistant = VoiceAssistant(voice_text_received, voice_error_received,
                                          update_continuous_state)
         show_page("Sohbet")
-        add_message("REX", "Merhaba! Ben REX 3.1. Yeni arayüzüm hazır. Bana yazabilir, mikrofonla konuşabilir veya Araçlar bölümünden hızlı işlemleri başlatabilirsin. Bilgi bankamda cevap bulamazsam internette arama yaparım. Bilgisayarındaki işlemler için önce senden izin isterim.")
+        add_message("REX", "Merhaba! Ben REX 3.2. Sohbet, araçlar, web araştırması ve görsel stüdyosu hazır. API anahtarını eklersen gelişmiş AI yanıtları ve görsel üretimi kullanabilirim. Bilgisayarındaki işlemler için önce senden izin isterim.")
     except Exception as error:
         messagebox.showerror("REX başlatma hatası", str(error))
         root.destroy()
