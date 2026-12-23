@@ -27,9 +27,10 @@ page_host = sidebar = status_label = None
 current_page = "Sohbet"
 nav_buttons = {}
 busy = False
+message_history = []
 
 
-def add_message(sender, message):
+def _render_message(sender, message):
     if chat_box is None or not chat_box.winfo_exists():
         return
     chat_box.configure(state="normal")
@@ -43,6 +44,11 @@ def add_message(sender, message):
     chat_box.insert(tk.END, f"{message}\n\n", tag)
     chat_box.see(tk.END)
     chat_box.configure(state="disabled")
+
+
+def add_message(sender, message):
+    message_history.append((sender, message))
+    _render_message(sender, message)
 
 
 def set_status(text, color=MUTED):
@@ -268,6 +274,8 @@ def build_chat_page():
     chat_box.tag_config("rex", foreground="#e0e8f8", spacing3=8)
     chat_box.tag_config("error_name", foreground="#ff9b69", font=("Segoe UI", 10, "bold"))
     chat_box.tag_config("error", foreground="#ffd0bb", spacing3=8)
+    for old_sender, old_message in message_history:
+        _render_message(old_sender, old_message)
 
     composer = tk.Frame(page_host, bg=PANEL, padx=12, pady=12)
     composer.grid(row=2, column=0, sticky="ew", padx=28, pady=(0, 24))
