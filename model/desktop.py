@@ -462,7 +462,7 @@ def build_settings_page():
                  "Etkinleştirildiğinde REX seni dinler. Durdurmak istediğinde sohbet ekranından kapatabilirsin.",
                  "Sohbete git", lambda: show_page("Sohbet"))
     setting_card("REX AI bağlantısı",
-                 "Pollinations API anahtarını güvenli şekilde yalnızca bu Windows kullanıcı hesabında saklar. Anahtar olmadan otomatik AI sentezi ve yeni görsel üretimi çalışmaz.",
+                 "Pollinations API anahtarını yalnızca bu Windows kullanıcı hesabındaki yerel ayar dosyasında saklar. Anahtar olmadan otomatik AI sentezi ve yeni görsel üretimi çalışmaz.",
                  "API anahtarını ayarla", configure_api_key)
     setting_card("İnternet araştırması",
                  "Bilgi bankasında cevap bulunamazsa web araması yapar ve bulunan kaynakları gösterir.",
