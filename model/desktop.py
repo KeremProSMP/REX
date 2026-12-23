@@ -34,7 +34,7 @@ message_history = []
 
 
 def _render_message(sender, message):
-    if current_page != "Sohbet" or chat_box is None:
+    if current_page not in ("Sohbet", "Jarvis") or chat_box is None:
         return
     try:
         if not chat_box.winfo_exists():
@@ -210,7 +210,7 @@ def voice_error_received(error_text):
     def deliver():
         if not root.winfo_exists():
             return
-        show_page("Sohbet")
+        show_page("Jarvis" if jarvis_mode else "Sohbet")
         add_message("SES HATASI", error_text)
         voice_assistant.resume_continuous()
         enable_send()
