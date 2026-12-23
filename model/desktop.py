@@ -31,6 +31,13 @@ message_history = []
 
 
 def _render_message(sender, message):
+    if current_page != "Sohbet" or chat_box is None:
+        return
+    try:
+        if not chat_box.winfo_exists():
+            return
+    except tk.TclError:
+        return
     if chat_box is None or not chat_box.winfo_exists():
         return
     chat_box.configure(state="normal")
