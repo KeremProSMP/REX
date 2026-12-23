@@ -1,8 +1,8 @@
-# REX AI 3.0
+# REX AI 3.1
 
-REX, Windows için geliştirilen Türkçe masaüstü asistanıdır.
+REX 3.1, REX Studios tarafından geliştirilen Türkçe masaüstü asistanıdır. Yenilenen arayüzünde Sohbet, Araçlar, Ayarlar ve Hakkında bölümleri bulunur.
 
-## Özellikler
+## Arayüz 3.1\n- Sol gezinme menüsü: Sohbet, Araçlar, Ayarlar ve Hakkında.\n- Hızlı işlem kartları ve daha düzenli sohbet ekranı.\n- Sayfalar arasında geçerken sohbet geçmişi korunur.\n- REX Studios markalaması.\n\n## Özellikler
 - Türkçe odaklı, akış tabanlı ses tanıma (turkish-stt v2).
 - Ses tanıma CPU üzerinde ve çevrimdışı çalışır; model ilk kullanımda yaklaşık 68 MB olarak indirilir.
 - Yerel sesli yanıt (pyttsx3).
