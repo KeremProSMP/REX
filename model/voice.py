@@ -26,15 +26,25 @@ def _prepare_model_cache():
     os.environ.setdefault("HF_HOME", str(cache))
     os.environ.setdefault("HF_HUB_CACHE", str(cache / "hub"))
 
-def check_voice_dependencies():
+def _check_packages(packages):
     missing = []
-    for package in ("mihu_stt", "sounddevice", "pyttsx3"):
+    for package in packages:
         try:
             __import__(package)
         except Exception:
             # Native audio packages can fail with OSError when a DLL is missing.
             missing.append(package)
     return missing
+
+
+def check_voice_dependencies():
+    """Dependencies required for microphone input and Turkish speech recognition."""
+    return _check_packages(("mihu_stt", "sounddevice"))
+
+
+def check_tts_dependencies():
+    """Text-to-speech is checked separately so a TTS issue cannot disable the mic."""
+    return _check_packages(("pyttsx3",))
 
 def _get_streaming_engine():
     global _streaming_engine
