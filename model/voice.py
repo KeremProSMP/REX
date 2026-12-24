@@ -138,12 +138,21 @@ class VoiceAssistant:
             if self._busy: return False
             self._busy = True
         def worker():
+            recognized = ""
+            error_text = None
             try:
-                text = listen_once(timeout_seconds=20)
-                if text: self.on_text(text)
-            except Exception as exc: self.on_error(str(exc))
+                recognized = listen_once(timeout_seconds=20)
+            except Exception as exc:
+                error_text = str(exc)
             finally:
-                with self._lock: self._busy = False
+                # Release the microphone lock before notifying the UI. The callback
+                # may be queued on Tk's event loop and run immediately.
+                with self._lock:
+                    self._busy = False
+            if recognized:
+                self.on_text(recognized)
+            elif error_text:
+                self.on_error(error_text)
         threading.Thread(target=worker, daemon=True).start()
         return True
     def start_continuous(self):
