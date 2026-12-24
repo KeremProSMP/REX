@@ -170,8 +170,20 @@ def request_pc_permission(action):
         enable_send()
 
 
+def recent_ai_history(limit=8):
+    """Convert the latest visible chat turns into a compact model history."""
+    history = []
+    for sender, content in message_history[-18:-1]:
+        if sender == "Sen":
+            history.append({"role": "user", "content": content})
+        elif sender == "REX":
+            history.append({"role": "assistant", "content": content})
+    return history[-limit:]
+
+
 def generate_reply(prompt):
     try:
+        history = recent_ai_history()
         action = find_action(prompt)
         if action is not None:
             root.after(0, lambda selected=action: request_pc_permission(selected))
@@ -181,7 +193,7 @@ def generate_reply(prompt):
             try:
                 answer = research_web(prompt)
                 if answer.startswith("İnternet aramasında sonuç bulunamadı."):
-                    cloud_answer = chat_with_ai(prompt)
+                    cloud_answer = chat_with_ai(prompt, history=history)
                     if cloud_answer:
                         answer = cloud_answer + "\\n\\nNot: Bu yanıt web kaynağıyla doğrulanamadı."
             except Exception as web_error:
