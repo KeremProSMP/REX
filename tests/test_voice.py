@@ -45,6 +45,13 @@ class VoiceAssistantTests(unittest.TestCase):
             finished.set()
 
         assistant = voice.VoiceAssistant(on_text, on_error)
+        original_on_text = on_text
+
+        def on_text_after_release(value):
+            self.assertFalse(assistant._busy)
+            original_on_text(value)
+
+        assistant.on_text = on_text_after_release
         with patch.object(voice, "listen_once", return_value="Merhaba REX"):
             self.assertTrue(assistant.listen_async())
             self.assertTrue(finished.wait(2))
@@ -52,6 +59,25 @@ class VoiceAssistantTests(unittest.TestCase):
         self.assertEqual(received, ["Merhaba REX"])
         self.assertEqual(errors, [])
         self.assertFalse(assistant._busy)
+
+
+    def test_one_shot_error_callback_runs_after_microphone_release(self):
+        assistant_holder = {}
+        errors = []
+        finished = threading.Event()
+
+        def on_error(message):
+            self.assertFalse(assistant_holder["assistant"]._busy)
+            errors.append(message)
+            finished.set()
+
+        assistant = voice.VoiceAssistant(lambda _: None, on_error)
+        assistant_holder["assistant"] = assistant
+        with patch.object(voice, "listen_once", side_effect=RuntimeError("mikrofon test hatası")):
+            self.assertTrue(assistant.listen_async())
+            self.assertTrue(finished.wait(2))
+
+        self.assertEqual(errors, ["mikrofon test hatası"])
 
     def test_one_shot_rejects_parallel_microphone_session(self):
         entered = threading.Event()
