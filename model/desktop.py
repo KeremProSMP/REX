@@ -199,7 +199,7 @@ def generate_reply(prompt):
             except Exception as web_error:
                 cloud_answer = chat_with_ai(prompt, history=history)
                 if cloud_answer:
-                    answer = cloud_answer + "\\n\\nNot: Web araştırması yapılamadığı için bu yanıt kaynaklarla doğrulanamadı."
+                    answer = cloud_answer + "\n\nNot: Web araştırması yapılamadığı için bu yanıt kaynaklarla doğrulanamadı."
                 else:
                     answer = ("İnternet araştırması başarısız oldu. Bağlantını kontrol et. Ayrıntı: "
                               + str(web_error))
