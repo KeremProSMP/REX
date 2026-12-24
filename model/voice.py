@@ -28,9 +28,12 @@ def _prepare_model_cache():
 
 def check_voice_dependencies():
     missing = []
-    for package in ("mihu_stt", "sounddevice"):
-        try: __import__(package)
-        except ImportError: missing.append(package)
+    for package in ("mihu_stt", "sounddevice", "pyttsx3"):
+        try:
+            __import__(package)
+        except Exception:
+            # Native audio packages can fail with OSError when a DLL is missing.
+            missing.append(package)
     return missing
 
 def _get_streaming_engine():
@@ -77,9 +80,28 @@ def listen_once(timeout_seconds=20, model=None, stop_event=None):
     raise TimeoutError("Ses algılanamadı. Biraz daha net ve mikrofona yakın konuş.")
 
 def speak(text):
+    """Speak Turkish text; prefer an installed Turkish SAPI voice when available."""
     import pyttsx3
+
     engine = pyttsx3.init()
     engine.setProperty("rate", 175)
+    try:
+        voices = engine.getProperty("voices") or []
+        for voice in voices:
+            identity = " ".join((
+                str(getattr(voice, "id", "")),
+                str(getattr(voice, "name", "")),
+                " ".join(
+                    item.decode("utf-8", "ignore") if isinstance(item, bytes) else str(item)
+                    for item in (getattr(voice, "languages", []) or [])
+                ),
+            )).casefold()
+            if "turkish" in identity or "türk" in identity or "tr-tr" in identity:
+                engine.setProperty("voice", voice.id)
+                break
+    except Exception:
+        # Voice metadata differs between SAPI and other speech backends.
+        pass
     engine.say(str(text))
     engine.runAndWait()
 
