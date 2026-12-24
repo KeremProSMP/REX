@@ -59,6 +59,10 @@ class AIServiceSettingsTests(unittest.TestCase):
         self.assertEqual(services._extract_page("file:///C:/secret.txt"), "")
         self.assertEqual(services._extract_page("http://localhost/private"), "")
         self.assertEqual(services._extract_page("http://printer.local/status"), "")
+        self.assertFalse(services._is_safe_web_url("http://127.0.0.1/admin"))
+        self.assertFalse(services._is_safe_web_url("http://10.0.0.8/private"))
+        self.assertFalse(services._is_safe_web_url("http://[::1]/private"))
+        self.assertTrue(services._is_safe_web_url("https://example.org/article"))
 
     def test_image_generation_requires_user_key(self):
         with tempfile.TemporaryDirectory() as temp:
