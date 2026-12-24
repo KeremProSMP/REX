@@ -87,7 +87,8 @@ def sync_voice_controls():
     if continuous_button is not None and continuous_button.winfo_exists():
         continuous_button.configure(
             text="■  Dinlemeyi durdur" if continuous else "◉  Sürekli dinle",
-            bg=RED if continuous else PANEL_2
+            bg=RED if continuous else PANEL_2,
+            state="disabled" if one_shot_busy else "normal"
         )
 
 
@@ -97,7 +98,7 @@ def enable_send():
     if root is None or not root.winfo_exists():
         return
     sync_voice_controls()
-    if message_entry and message_entry.winfo_exists() and not message_entry.instate(["disabled"]):
+    if message_entry and message_entry.winfo_exists() and message_entry.cget("state") != "disabled":
         message_entry.focus()
     set_status("Sürekli dinleme açık" if voice_assistant and voice_assistant.is_continuous
                else "Çevrimiçi • Hazır",
