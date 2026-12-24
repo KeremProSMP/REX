@@ -46,7 +46,7 @@ jobs:
           python -c "from chat import load_rex, generate_answer; kb,s,i=load_rex(); assert 'internetten arastiriyorum' in generate_answer(kb,s,i,'Mars gezegeninde hava nasil?').lower(); print('Web arama yonlendirmesi OK')"
           python -c "from pc_control import find_action; assert find_action('Not defterini ac') == 'not defteri'; assert find_action('Google ac') == 'open_google'; assert find_action('Bilgisayari kilitle') == 'lock_pc'; print('PC kontrol testi OK')"
           python -m compileall -q model tests scripts
-          python -c "from voice import VoiceAssistant, check_voice_dependencies; missing=check_voice_dependencies(); print('Ses modulu import testi:', missing); assert not missing, 'Ses paketleri eksik: ' + ', '.join(missing)"
+          python -c "from voice import VoiceAssistant, check_voice_dependencies, check_tts_dependencies; missing=check_voice_dependencies(); tts_missing=check_tts_dependencies(); print('STT paketleri:', missing, 'TTS paketleri:', tts_missing); assert not missing and not tts_missing, 'Ses paketleri eksik: ' + ', '.join(missing + tts_missing)"
           python -c "import desktop; print('Masaustu arayuzu import OK')"
           python -c "import ai_services; print('AI services import OK')"
           python -m unittest discover -s tests -v
