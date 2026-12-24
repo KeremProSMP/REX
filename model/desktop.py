@@ -89,7 +89,7 @@ def sync_voice_controls():
         continuous_button.configure(
             text="■  Dinlemeyi durdur" if continuous else "◉  Sürekli dinle",
             bg=RED if continuous else PANEL_2,
-            state="disabled" if one_shot_busy else "normal"
+            state="normal" if continuous else ("disabled" if blocked else "normal")
         )
 
 
@@ -224,6 +224,7 @@ def send_message(event=None, preset=None):
     voice_button.configure(state="disabled")
     message_entry.configure(state="disabled")
     set_status("REX düşünüyor…", BLUE)
+    sync_voice_controls()
     threading.Thread(target=generate_reply, args=(prompt,), daemon=True).start()
     return "break"
 
@@ -261,6 +262,7 @@ def start_voice_command():
     send_button.configure(state="disabled")
     message_entry.configure(state="disabled")
     set_status("Seni dinliyorum…", BLUE)
+    sync_voice_controls()
 
 
 def toggle_continuous_listening():
