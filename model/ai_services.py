@@ -1,11 +1,12 @@
 """REX cloud AI, web research and image generation services."""
+import ipaddress
 import json
 import os
 import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, urljoin, urlsplit
 
 import requests
 from bs4 import BeautifulSoup
@@ -127,8 +128,8 @@ def chat_with_ai(prompt, history=None):
     messages.append({"role": "user", "content": str(prompt)[:8000]})
     return _chat_completion(messages, temperature=0.35, timeout=(12, 90))
 
-def _extract_page(url):
-    """Fetch a bounded amount of readable HTML; ignore non-web and local URLs."""
+def _is_safe_web_url(url):
+    """Allow public HTTP(S) URLs only; reject local names and private IP literals."""
     try:
         parsed = urlsplit(str(url))
         host = (parsed.hostname or "").lower()
@@ -140,49 +141,70 @@ def _extract_page(url):
             or host == "localhost"
             or host.endswith((".localhost", ".local", ".internal"))
         ):
-            return ""
-        response = _get_session().get(
-            url,
-            timeout=(6, 12),
-            allow_redirects=True,
-            stream=True,
-        )
-        with response:
-            response.raise_for_status()
-            final = urlsplit(response.url)
-            final_host = (final.hostname or "").lower()
-            if (
-                final.scheme not in ("http", "https")
-                or not final_host
-                or final_host == "localhost"
-                or final_host.endswith((".localhost", ".local", ".internal"))
-            ):
+            return False
+        try:
+            address = ipaddress.ip_address(host)
+            if not address.is_global:
+                return False
+        except ValueError:
+            pass
+        return True
+    except ValueError:
+        return False
+
+
+def _extract_page(url):
+    """Fetch bounded readable HTML and validate every redirect destination."""
+    current_url = str(url)
+    try:
+        for _ in range(5):
+            if not _is_safe_web_url(current_url):
                 return ""
-            content_type = response.headers.get("Content-Type", "").lower()
-            if "html" not in content_type:
-                return ""
+            response = _get_session().get(
+                current_url,
+                timeout=(6, 12),
+                allow_redirects=False,
+                stream=True,
+            )
+            if response.status_code in (301, 302, 303, 307, 308):
+                destination = response.headers.get("Location")
+                response.close()
+                if not destination:
+                    return ""
+                current_url = urljoin(current_url, destination)
+                continue
+
+            with response:
+                response.raise_for_status()
+                if not _is_safe_web_url(response.url):
+                    return ""
+                content_type = response.headers.get("Content-Type", "").lower()
+                if "html" not in content_type:
+                    return ""
+                chunks = []
+                size = 0
+                for chunk in response.iter_content(chunk_size=65536):
+                    if not chunk:
+                        continue
+                    size += len(chunk)
+                    if size > 1_500_000:
+                        break
+                    chunks.append(chunk)
+                html = b"".join(chunks).decode(response.encoding or "utf-8", errors="replace")
+
+            soup = BeautifulSoup(html, "html.parser")
+            for node in soup(["script", "style", "nav", "footer", "header", "aside", "noscript", "form"]):
+                node.decompose()
+            main = soup.find("main") or soup.find("article") or soup.body or soup
             chunks = []
-            size = 0
-            for chunk in response.iter_content(chunk_size=65536):
-                if not chunk:
-                    continue
-                size += len(chunk)
-                if size > 1_500_000:
-                    break
-                chunks.append(chunk)
-            html = b"".join(chunks).decode(response.encoding or "utf-8", errors="replace")
-        soup = BeautifulSoup(html, "html.parser")
-        for node in soup(["script", "style", "nav", "footer", "header", "aside", "noscript", "form"]):
-            node.decompose()
-        main = soup.find("main") or soup.find("article") or soup.body or soup
-        chunks = []
-        seen = set()
-        for node in main.find_all(["h1", "h2", "h3", "p", "li"]):
-            text = re.sub(r"\s+", " ", node.get_text(" ", strip=True))
-            if len(text) >= 55 and text not in seen:
-                seen.add(text)
-                chunks.append(text)
-        return "\n".join(chunks)[:7000]
+            seen = set()
+            for node in main.find_all(["h1", "h2", "h3", "p", "li"]):
+                text = re.sub(r"\s+", " ", node.get_text(" ", strip=True))
+                if len(text) >= 55 and text not in seen:
+                    seen.add(text)
+                    chunks.append(text)
+            return "\n".join(chunks)[:7000]
+        return ""
     except (requests.RequestException, ValueError, UnicodeError):
         return ""
 
