@@ -129,11 +129,11 @@ class VoiceAssistantTests(unittest.TestCase):
         self.assertFalse(assistant.is_continuous)
         self.assertFalse(assistant._busy)
 
-    def test_dependency_check_reports_missing_voice_packages(self):
+    def test_dependency_check_reports_missing_speech_recognition_packages(self):
         real_import = __import__
 
         def fake_import(name, *args, **kwargs):
-            if name in {"mihu_stt", "pyttsx3"}:
+            if name == "mihu_stt":
                 raise ImportError(name)
             return real_import(name, *args, **kwargs)
 
@@ -141,8 +141,13 @@ class VoiceAssistantTests(unittest.TestCase):
             missing = voice.check_voice_dependencies()
 
         self.assertIn("mihu_stt", missing)
-        self.assertIn("pyttsx3", missing)
         self.assertNotIn("sounddevice", missing)
+        self.assertNotIn("pyttsx3", missing)
+
+    def test_tts_dependency_is_checked_separately(self):
+        with patch("builtins.__import__", side_effect=ImportError("pyttsx3")):
+            missing = voice.check_tts_dependencies()
+        self.assertEqual(missing, ["pyttsx3"])
 
 
 if __name__ == "__main__":
