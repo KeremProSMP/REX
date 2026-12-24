@@ -66,32 +66,52 @@ def set_status(text, color=MUTED):
         status_label.configure(text=text, fg=color)
 
 
+def sync_voice_controls():
+    """Keep recreated chat/Jarvis controls in sync with real worker state."""
+    if root is None or not root.winfo_exists():
+        return
+    assistant = voice_assistant
+    continuous = bool(assistant and assistant.is_continuous)
+    one_shot_busy = bool(assistant and assistant._busy and not continuous)
+    blocked = busy or one_shot_busy
+
+    if send_button is not None and send_button.winfo_exists():
+        send_button.configure(state="disabled" if blocked else "normal")
+    if message_entry is not None and message_entry.winfo_exists():
+        message_entry.configure(state="disabled" if blocked else "normal")
+    if voice_button is not None and voice_button.winfo_exists():
+        voice_button.configure(
+            state="disabled" if (blocked or continuous) else "normal",
+            text="🎙  Konuş" if current_page == "Jarvis" else "🎙  Mikrofon"
+        )
+    if continuous_button is not None and continuous_button.winfo_exists():
+        continuous_button.configure(
+            text="■  Dinlemeyi durdur" if continuous else "◉  Sürekli dinle",
+            bg=RED if continuous else PANEL_2
+        )
+
+
 def enable_send():
     global busy
     busy = False
     if root is None or not root.winfo_exists():
         return
-    if send_button and send_button.winfo_exists():
-        send_button.configure(state="normal")
-    if message_entry and message_entry.winfo_exists():
-        message_entry.configure(state="normal")
+    sync_voice_controls()
+    if message_entry and message_entry.winfo_exists() and not message_entry.instate(["disabled"]):
         message_entry.focus()
-    if voice_button and voice_button.winfo_exists():
-        voice_button.configure(state="normal", text="🎙  Mikrofon")
-    set_status("Çevrimiçi • Hazır", GREEN)
+    set_status("Sürekli dinleme açık" if voice_assistant and voice_assistant.is_continuous
+               else "Çevrimiçi • Hazır",
+               GREEN)
 
 
 def update_continuous_state(active):
     def update():
         if root is None or not root.winfo_exists():
             return
-        if continuous_button and continuous_button.winfo_exists():
-            continuous_button.configure(
-                text="■  Dinlemeyi durdur" if active else "◉  Sürekli dinle",
-                bg=RED if active else PANEL_2
-            )
-        set_status("Sürekli dinleme açık" if active else "Çevrimiçi • Hazır",
-                   GREEN if active else MUTED)
+        sync_voice_controls()
+        if not busy:
+            set_status("Sürekli dinleme açık" if active else "Çevrimiçi • Hazır",
+                       GREEN if active else MUTED)
     root.after(0, update)
 
 
@@ -181,6 +201,8 @@ def send_message(event=None, preset=None):
     prompt = (preset if preset is not None else message_entry.get()).strip()
     if not prompt:
         return "break"
+    if voice_assistant and voice_assistant.is_continuous:
+        voice_assistant.pause_continuous()
     busy = True
     message_entry.delete(0, tk.END)
     add_message("Sen", prompt)
@@ -268,6 +290,7 @@ def show_page(page):
         build_settings_page()
     else:
         build_about_page()
+    sync_voice_controls()
 
 
 def build_chat_page():
