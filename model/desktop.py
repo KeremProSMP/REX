@@ -195,9 +195,9 @@ def generate_reply(prompt):
                 if answer.startswith("İnternet aramasında sonuç bulunamadı."):
                     cloud_answer = chat_with_ai(prompt, history=history)
                     if cloud_answer:
-                        answer = cloud_answer + "\\n\\nNot: Bu yanıt web kaynağıyla doğrulanamadı."
+                        answer = cloud_answer + "\n\nNot: Bu yanıt web kaynağıyla doğrulanamadı."
             except Exception as web_error:
-                cloud_answer = chat_with_ai(prompt)
+                cloud_answer = chat_with_ai(prompt, history=history)
                 if cloud_answer:
                     answer = cloud_answer + "\\n\\nNot: Web araştırması yapılamadığı için bu yanıt kaynaklarla doğrulanamadı."
                 else:
