@@ -1,4 +1,4 @@
-"""REX AI 3.1 - redesigned desktop interface."""
+"""REX AI 3.3 - desktop assistant with Jarvis and web research."""
 import threading
 import tkinter as tk
 from tkinter import scrolledtext, messagebox, simpledialog
@@ -25,6 +25,7 @@ root = None
 chat_box = message_entry = send_button = voice_button = continuous_button = None
 voice_assistant = None
 page_host = sidebar = status_label = None
+research_entry = research_status = research_output = research_button = None
 current_page = "Sohbet"
 jarvis_mode = False
 jarvis_mode_button = None
@@ -285,6 +286,8 @@ def show_page(page):
         build_tools_page()
     elif page == "Görsel":
         build_image_page()
+    elif page == "Araştırma":
+        build_research_page()
     elif page == "Jarvis":
         build_jarvis_page()
     elif page == "Ayarlar":
@@ -520,6 +523,107 @@ def build_image_page():
     button.pack(anchor="w")
 
 
+def finish_research(result, status, output, button):
+    try:
+        if output.winfo_exists():
+            output.configure(state="normal")
+            output.delete("1.0", tk.END)
+            output.insert(tk.END, result)
+            output.configure(state="disabled")
+            output.see("1.0")
+        if status.winfo_exists():
+            status.configure(text="Araştırma tamamlandı.", fg=GREEN)
+        if button.winfo_exists():
+            button.configure(state="normal", text="⌕  Araştırmayı başlat")
+    except tk.TclError:
+        # The user may have changed pages while the research was running.
+        pass
+
+
+def _research_worker(query, status, output, button):
+    try:
+        result = research_web(query, max_results=6)
+    except Exception as error:
+        result = "Araştırma sırasında hata oluştu: " + str(error)
+    try:
+        root.after(0, lambda: finish_research(result, status, output, button))
+    except (tk.TclError, RuntimeError):
+        pass
+
+
+def start_research_from_ui(entry, status, output, button, event=None):
+    query = entry.get().strip()
+    if len(query) < 2:
+        messagebox.showwarning("REX Araştırma", "En az iki karakterlik bir araştırma sorusu yaz.")
+        return "break"
+    button.configure(state="disabled", text="Araştırılıyor…")
+    status.configure(text="Web'de arama yapılıyor; kaynak sayfalar taranıyor…", fg=BLUE)
+    output.configure(state="normal")
+    output.delete("1.0", tk.END)
+    output.insert(tk.END, "REX kaynakları buluyor ve sayfa içeriklerini inceliyor.\nLütfen bekle…")
+    output.configure(state="disabled")
+    threading.Thread(
+        target=_research_worker,
+        args=(query, status, output, button),
+        daemon=True
+    ).start()
+    return "break"
+
+
+def build_research_page():
+    global research_entry, research_status, research_output, research_button
+    page_host.grid_columnconfigure(0, weight=1)
+    page_host.grid_rowconfigure(2, weight=1)
+
+    tk.Label(page_host, text="WEB ARAŞTIRMA MERKEZİ", bg=BG, fg=RED,
+             font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=28, pady=(24, 4))
+    tk.Label(page_host, text="Derin araştırma", bg=BG, fg=TEXT,
+             font=("Segoe UI", 22, "bold")).pack(anchor="w", padx=28)
+    tk.Label(
+        page_host,
+        text="Bir soru yaz. REX birden fazla web kaynağını bulsun, sayfaları tarasın ve kaynaklı bir rapor hazırlasın.",
+        bg=BG, fg=MUTED, font=("Segoe UI", 10), wraplength=850, justify="left"
+    ).pack(anchor="w", padx=28, pady=(4, 14))
+
+    panel = tk.Frame(page_host, bg=PANEL, padx=14, pady=14)
+    panel.pack(fill="x", padx=28, pady=(0, 12))
+    panel.grid_columnconfigure(0, weight=1)
+    research_entry = tk.Entry(
+        panel, font=("Segoe UI", 11), bg="#f4f7ff",
+        fg="#111827", insertbackground="#111827", relief="flat", bd=0
+    )
+    research_entry.grid(row=0, column=0, sticky="ew", padx=(0, 10), ipady=11)
+    research_entry.insert(0, "Örnek: Yapay zekâ son bir yılda nasıl gelişti?")
+    research_entry.bind(
+        "<Return>",
+        lambda event: start_research_from_ui(
+            research_entry, research_status, research_output, research_button, event
+        )
+    )
+    research_button = make_button(
+        panel, "⌕  Araştırmayı başlat",
+        lambda: start_research_from_ui(
+            research_entry, research_status, research_output, research_button
+        ),
+        RED
+    )
+    research_button.grid(row=0, column=1)
+    research_status = tk.Label(
+        page_host,
+        text="En fazla 6 kaynak taranır. AI özeti için Ayarlar bölümünden API anahtarı ekleyebilirsin.",
+        bg=BG, fg=MUTED, font=("Segoe UI", 9)
+    )
+    research_status.pack(anchor="w", padx=28, pady=(0, 8))
+    research_output = scrolledtext.ScrolledText(
+        page_host, font=("Segoe UI", 10), bg=PANEL, fg=TEXT,
+        insertbackground=TEXT, wrap=tk.WORD, padx=18, pady=16,
+        relief="flat", bd=0, state="disabled"
+    )
+    research_output.pack(fill="both", expand=True, padx=28, pady=(0, 20))
+    research_output.tag_config("link", foreground="#80b7ff", underline=True)
+    research_entry.focus()
+
+
 def build_settings_page():
     page_host.grid_columnconfigure(0, weight=1)
     tk.Label(page_host, text="KİŞİSELLEŞTİRME", bg=BG, fg=RED,
@@ -569,7 +673,7 @@ def build_about_page():
              font=("Segoe UI", 13, "bold")).pack(pady=(0, 8))
     tk.Label(center, text="Kişisel masaüstü asistanın", bg=BG, fg=MUTED,
              font=("Segoe UI", 11)).pack()
-    tk.Label(center, text="Sürüm 3.2.0  •  Türkçe AI  •  Sesli kontrol  •  Web araştırması  •  Görsel üretimi",
+    tk.Label(center, text="Sürüm 3.3.0  •  Türkçe ses  •  JARVIS  •  Derin araştırma  •  Görsel üretimi",
              bg=BG, fg=MUTED, font=("Segoe UI", 9)).pack(pady=(18, 4))
     tk.Label(center, text="Bilgisayarındaki işlemler senin izninle yapılır.",
              bg=BG, fg=GREEN, font=("Segoe UI", 10, "bold")).pack()
@@ -608,7 +712,7 @@ def build_shell():
     tk.Label(sidebar, text="ÇALIŞMA ALANI", bg=SIDEBAR, fg="#71819e",
              font=("Segoe UI", 8, "bold")).pack(anchor="w", padx=18, pady=(25, 8))
     nav_buttons.clear()
-    for name, symbol in [("Sohbet", "◈"), ("Araçlar", "⌘"), ("Görsel", "✦"), ("Ayarlar", "⚙"), ("Hakkında", "ⓘ")]:
+    for name, symbol in [("Sohbet", "◈"), ("Araştırma", "⌕"), ("Araçlar", "⌘"), ("Görsel", "✦"), ("Ayarlar", "⚙"), ("Hakkında", "ⓘ")]:
         button = tk.Button(sidebar, text=f"   {symbol}    {name}", anchor="w",
                            bg=PANEL_2 if name == "Sohbet" else SIDEBAR,
                            fg=TEXT if name == "Sohbet" else MUTED,
@@ -624,7 +728,7 @@ def build_shell():
     tk.Frame(footer, bg="#283650", height=1).pack(fill="x", pady=(0, 12))
     tk.Label(footer, text="●  REX hazır", bg=SIDEBAR, fg=GREEN,
              font=("Segoe UI", 9, "bold")).pack(anchor="w")
-    tk.Label(footer, text="Sürüm 3.2.0", bg=SIDEBAR, fg=MUTED,
+    tk.Label(footer, text="Sürüm 3.3.0", bg=SIDEBAR, fg=MUTED,
              font=("Segoe UI", 8)).pack(anchor="w", pady=(4, 0))
 
     topbar = tk.Frame(root, bg="#111a2d", height=54)
@@ -650,7 +754,7 @@ def build_shell():
 def main():
     global root, voice_assistant, knowledge, stoi, itos
     root = tk.Tk()
-    root.title("REX AI 3.2 • REX Studios")
+    root.title("REX AI 3.3 • REX Studios")
     root.geometry("1180x780")
     root.minsize(900, 620)
     icon_path = app_root() / "assets" / "rex.ico"
@@ -665,7 +769,7 @@ def main():
         voice_assistant = VoiceAssistant(voice_text_received, voice_error_received,
                                          update_continuous_state)
         show_page("Sohbet")
-        add_message("REX", "Merhaba! Ben REX 3.2. Sohbet, araçlar, web araştırması ve görsel stüdyosu hazır. API anahtarını eklersen gelişmiş AI yanıtları ve görsel üretimi kullanabilirim. Bilgisayarındaki işlemler için önce senden izin isterim.")
+        add_message("REX", "Merhaba! Ben REX 3.3. Türkçe sesli asistan, JARVIS modu, derin web araştırması ve görsel stüdyosu hazır. AI anahtarı eklersen kaynaklı araştırma özetleri ve görsel üretimi kullanabilirim. Bilgisayarındaki işlemler için önce senden izin isterim.")
     except Exception as error:
         messagebox.showerror("REX başlatma hatası", str(error))
         root.destroy()
