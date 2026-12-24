@@ -1,120 +1,103 @@
 
 name: REX Windows Installer
-
 on:
   workflow_dispatch:
   push:
+    branches:
+      - "feature/real-ai-engine"
     tags:
       - "v*"
-
+  pull_request:
+    branches:
+      - "main"
+    types:
+      - opened
+      - synchronize
+      - reopened
 permissions:
   contents: read
-
 jobs:
   build:
     runs-on: windows-latest
-
     steps:
       - name: Repository indir
         uses: actions/checkout@v4
-
       - name: Python kur
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-
       - name: Paketleri yukle
         shell: pwsh
         run: |
           python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
           python -m pip install pyinstaller
-
-      - name: REX bilgi tabanini ve komutlarini test et
+      - name: REX logosunu olustur
+        shell: pwsh
+        run: |
+          python scripts/create_icon.py
+          if (!(Test-Path "assets/rex.ico")) { throw "REX simgesi olusturulamadi!" }
+          if (!(Test-Path "assets/rex-logo.png")) { throw "REX logo PNG olusturulamadi!" }
+      - name: REX testleri
         shell: pwsh
         run: |
           $env:PYTHONPATH = "model"
-          python -c "from chat import load_rex, generate_answer; kb, s, i = load_rex(); a = generate_answer(kb, s, i, 'Python nedir?'); print(a); assert 'programlama dili' in a.lower()"
-          python -c "from pc_control import find_action; assert find_action('Not defterini ac') == 'not defteri'; print('PC kontrol testi basarili')"
-
+          python -c "from chat import load_rex, generate_answer; kb,s,i=load_rex(); assert 'programlama dili' in generate_answer(kb,s,i,'Python nedir?').lower()"
+          python -c "from chat import load_rex, generate_answer; kb,s,i=load_rex(); assert 'internetten arastiriyorum' in generate_answer(kb,s,i,'Mars gezegeninde hava nasil?').lower(); print('Web arama yonlendirmesi OK')"
+          python -c "from pc_control import find_action; assert find_action('Not defterini ac') == 'not defteri'; assert find_action('Google ac') == 'open_google'; assert find_action('Bilgisayari kilitle') == 'lock_pc'; print('PC kontrol testi OK')"
+          python -m compileall -q model tests scripts
+          python -c "from voice import VoiceAssistant, check_voice_dependencies, check_tts_dependencies; missing=check_voice_dependencies(); tts_missing=check_tts_dependencies(); print('STT paketleri:', missing, 'TTS paketleri:', tts_missing); assert not missing and not tts_missing, 'Ses paketleri eksik: ' + ', '.join(missing + tts_missing)"
+          python -c "import desktop; print('Masaustu arayuzu import OK')"
+          python -c "import ai_services; print('AI services import OK')"
+          python -m unittest discover -s tests -v
       - name: REX EXE olustur
         shell: pwsh
         run: |
-          pyinstaller `
-            --noconfirm `
-            --clean `
-            --onedir `
-            --windowed `
-            --name REX `
-            --contents-directory "." `
-            --add-data "data;data" `
-            --hidden-import chat `
-            --hidden-import pc_control `
-            --paths model `
-            model/desktop.py
-
-          if (!(Test-Path "dist/REX/REX.exe")) {
-            throw "REX.exe olusturulamadi!"
-          }
-
-          if (!(Test-Path "dist/REX/data/train.txt")) {
-            throw "REX bilgi dosyasi pakete eklenemedi!"
-          }
-
-          Write-Host "REX 2.3 uygulamasi hazir!"
-
+          pyinstaller --noconfirm --clean --onedir --windowed --name REX --icon "assets/rex.ico" --contents-directory "." --add-data "data;data" --add-data "assets;assets" --hidden-import chat --hidden-import pc_control --hidden-import voice --hidden-import web_search --hidden-import ai_services --collect-all bs4 --collect-all requests --collect-all mihu_stt --collect-all sherpa_onnx --collect-all huggingface_hub --collect-all numpy --collect-all soundfile --collect-all sounddevice --collect-all pyttsx3 --collect-all comtypes --hidden-import pyttsx3.drivers.sapi5 --collect-all ddgs --collect-all damga --collect-all PIL --paths model model/desktop.py
+          if (!(Test-Path "dist/REX/REX.exe")) { throw "REX.exe olusturulamadi!" }
+          if (!(Test-Path "dist/REX/data/train.txt")) { throw "REX bilgi dosyasi pakete eklenemedi!" }
+          Write-Host "REX 3.3 uygulamasi hazir!"
       - name: Inno Setup kur
         shell: pwsh
-        run: |
-          choco install innosetup -y --no-progress
-
+        run: choco install innosetup -y --no-progress
       - name: Kurulum dosyasini hazirla
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force installer | Out-Null
-
           @'
           [Setup]
           AppId={{A2B7C9D1-REX-2026-0001}}
           AppName=REX AI
-          AppVersion=2.3.0
-          AppPublisher=KeremProSMP
+          AppVersion=3.3.0
+          AppPublisher=REX Studios
           DefaultDirName={autopf}\REX
           DefaultGroupName=REX AI
           OutputDir=..\installer
           OutputBaseFilename=REX-Setup
+          SetupIconFile=..\assets\rex.ico
+          UninstallDisplayIcon={app}\REX.exe
           Compression=lzma2
           SolidCompression=yes
           ArchitecturesInstallIn64BitMode=x64
-          UninstallDisplayIcon={app}\REX.exe
 
           [Files]
           Source: "..\dist\REX\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
           [Icons]
-          Name: "{group}\REX AI"; Filename: "{app}\REX.exe"
-          Name: "{autodesktop}\REX AI"; Filename: "{app}\REX.exe"
+          Name: "{group}\REX AI"; Filename: "{app}\REX.exe"; IconFilename: "{app}\assets\rex.ico"
+          Name: "{autodesktop}\REX AI"; Filename: "{app}\REX.exe"; IconFilename: "{app}\assets\rex.ico"
 
           [Run]
           Filename: "{app}\REX.exe"; Description: "REX AI uygulamasini baslat"; Flags: postinstall nowait skipifsilent
           '@ | Set-Content installer\REX.iss -Encoding UTF8
-
       - name: REX kurulum EXE dosyasini olustur
         shell: pwsh
         run: |
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-
-          if (!(Test-Path $iscc)) {
-            throw "Inno Setup bulunamadi!"
-          }
-
+          $iscc = [Environment]::GetFolderPath('ProgramFilesX86') + '\Inno Setup 6\ISCC.exe'
+          if (!(Test-Path $iscc)) { throw "Inno Setup bulunamadi!" }
           & $iscc installer\REX.iss
-
-          if (!(Test-Path "installer/REX-Setup.exe")) {
-            throw "Kurulum dosyasi olusturulamadi!"
-          }
-
-          Write-Host "REX AI 2.3 kurulumu basariyla olusturuldu!"
-
+          if (!(Test-Path "installer/REX-Setup.exe")) { throw "Kurulum dosyasi olusturulamadi!" }
+          Write-Host "REX AI 3.3 kurulumu basariyla olusturuldu!"
       - name: REX Windows Installer yukle
         uses: actions/upload-artifact@v4
         with:

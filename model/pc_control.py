@@ -44,26 +44,45 @@ def find_action(message):
         "not defterini ac": "not defteri",
         "not defteri ac": "not defteri",
         "notepad ac": "not defteri",
+        "not defterini baslat": "not defteri",
+        "yazi yazma programini ac": "not defteri",
 
         "hesap makinesini ac": "hesap makinesi",
         "hesap makinesi ac": "hesap makinesi",
         "calculator ac": "hesap makinesi",
+        "hesap makinesini baslat": "hesap makinesi",
 
         "dosya gezginini ac": "dosya gezgini",
         "dosya gezgini ac": "dosya gezgini",
         "explorer ac": "dosya gezgini",
+        "dosyalarimi goster": "dosya gezgini",
+        "dosyalarimi ac": "dosya gezgini",
 
         "paint ac": "paint",
+        "resim cizme programini ac": "paint",
 
         "gorev yoneticisini ac": "gorev yoneticisi",
         "gorev yoneticisi ac": "gorev yoneticisi",
         "task manager ac": "gorev yoneticisi",
+        "gorev yoneticisini goster": "gorev yoneticisi",
 
         "denetim masasini ac": "denetim masasi",
         "denetim masasi ac": "denetim masasi",
 
         "ayarlari ac": "ayarlar",
         "windows ayarlarini ac": "ayarlar",
+        "google ac": "open_google",
+        "google'i ac": "open_google",
+        "youtube ac": "open_youtube",
+        "youtube'u ac": "open_youtube",
+        "tarayiciyi ac": "open_browser",
+        "internet tarayicisini ac": "open_browser",
+        "interneti ac": "open_browser",
+        "web tarayicisini baslat": "open_browser",
+        "bilgisayari kilitle": "lock_pc",
+        "ekrani kilitle": "lock_pc",
+        "oturumu kilitle": "lock_pc",
+        "windowsu kilitle": "lock_pc",
     }
 
     for phrase in sorted(command_phrases, key=len, reverse=True):
@@ -98,6 +117,7 @@ def find_action(message):
         r"google(?:'da| da)?\s+(.+?)\s+(?:ara|arastir)",
         r"youtube(?:'da| da)?\s+(.+?)\s+(?:ara|arastir)",
         r"youtube(?:'da| da)?\s+(?:ara|arastir)\s+(.+)",
+        r"(?:internette|internetten|webde)\s+(.+?)\s+(?:bul|ara|arastir)",
     ]
 
     for index, pattern in enumerate(search_patterns):
@@ -155,6 +175,10 @@ def describe_action(action):
         "gorev yoneticisi": "Gorev Yoneticisi'ni acmam isteniyor.",
         "denetim masasi": "Denetim Masasi'ni acmam isteniyor.",
         "ayarlar": "Windows Ayarlari'ni acmam isteniyor.",
+        "open_google": "Google ana sayfasini acmam isteniyor.",
+        "open_youtube": "YouTube ana sayfasini acmam isteniyor.",
+        "open_browser": "Varsayilan internet tarayicisini acmam isteniyor.",
+        "lock_pc": "Windows oturumunu kilitlemem isteniyor.",
     }
 
     return descriptions.get(action, "Bu uygulamayi acmam isteniyor.")
@@ -203,9 +227,27 @@ def run_action(action):
     if action == "ayarlar":
         if os.name != "nt":
             return "Windows Ayarlari yalnizca Windows'ta acilabilir."
-
         os.startfile("ms-settings:")
         return "Windows Ayarlari acildi."
+
+    if action == "open_google":
+        webbrowser.open_new_tab("https://www.google.com")
+        return "Google acildi."
+
+    if action == "open_youtube":
+        webbrowser.open_new_tab("https://www.youtube.com")
+        return "YouTube acildi."
+
+    if action == "open_browser":
+        webbrowser.open_new_tab("https://www.google.com")
+        return "Varsayilan tarayici acildi."
+
+    if action == "lock_pc":
+        if os.name != "nt":
+            return "Ekran kilitleme yalnizca Windows'ta destekleniyor."
+        import ctypes
+        ctypes.windll.user32.LockWorkStation()
+        return "Windows oturumu kilitlendi."
 
     command = APP_COMMANDS.get(action)
 
