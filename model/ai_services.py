@@ -178,7 +178,7 @@ def _extract_page(url):
         chunks = []
         seen = set()
         for node in main.find_all(["h1", "h2", "h3", "p", "li"]):
-            text = re.sub(r"\\s+", " ", node.get_text(" ", strip=True))
+            text = re.sub(r"\s+", " ", node.get_text(" ", strip=True))
             if len(text) >= 55 and text not in seen:
                 seen.add(text)
                 chunks.append(text)
