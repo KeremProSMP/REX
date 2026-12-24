@@ -182,7 +182,7 @@ def _extract_page(url):
             if len(text) >= 55 and text not in seen:
                 seen.add(text)
                 chunks.append(text)
-        return "\\n".join(chunks)[:7000]
+        return "\n".join(chunks)[:7000]
     except (requests.RequestException, ValueError, UnicodeError):
         return ""
 
@@ -191,14 +191,14 @@ def _format_research_sources(sources, note=None):
     lines = ["REX'in taradığı web kaynakları:"]
     for index, source in enumerate(sources, 1):
         lines.append(
-            f"\\n[{index}] {source['title']}\\n"
-            f"{source['content'][:1800]}\\nKaynak: {source['url']}"
+            f"\n[{index}] {source['title']}\n"
+            f"{source['content'][:1800]}\nKaynak: {source['url']}"
         )
     if note:
-        lines.append("\\nNot: " + note)
+        lines.append("\nNot: " + note)
     else:
-        lines.append("\\nNot: Kaynak metinleri gösteriliyor; önemli bilgileri bağlantılardan doğrula.")
-    return "\\n".join(lines)
+        lines.append("\nNot: Kaynak metinleri gösteriliyor; önemli bilgileri bağlantılardan doğrula.")
+    return "\n".join(lines)
 
 
 def research_web(query, max_results=6):
@@ -233,8 +233,8 @@ def research_web(query, max_results=6):
             "AI API anahtarı eklenmediği için kaynakları listeliyorum; otomatik kaynaklı özet için Ayarlar bölümünden Pollinations anahtarı ekle."
         )
 
-    source_text = "\\n\\n".join(
-        f"[{i}] {source['title']}\\nURL: {source['url']}\\nİÇERİK: {source['content'][:5000]}"
+    source_text = "\n\n".join(
+        f"[{i}] {source['title']}\nURL: {source['url']}\nİÇERİK: {source['content'][:5000]}"
         for i, source in enumerate(sources, 1)
     )
     messages = [
@@ -251,7 +251,7 @@ def research_web(query, max_results=6):
         },
         {
             "role": "user",
-            "content": f"ARAŞTIRMA SORUSU: {query}\\n\\nKAYNAKLAR:\\n{source_text}"
+            "content": f"ARAŞTIRMA SORUSU: {query}\n\nKAYNAKLAR:\n{source_text}"
         }
     ]
     try:
