@@ -38,13 +38,15 @@ jobs:
           python -c "from chat import load_rex, generate_answer; kb,s,i=load_rex(); assert 'programlama dili' in generate_answer(kb,s,i,'Python nedir?').lower()"
           python -c "from chat import load_rex, generate_answer; kb,s,i=load_rex(); assert 'internetten arastiriyorum' in generate_answer(kb,s,i,'Mars gezegeninde hava nasil?').lower(); print('Web arama yonlendirmesi OK')"
           python -c "from pc_control import find_action; assert find_action('Not defterini ac') == 'not defteri'; assert find_action('Google ac') == 'open_google'; assert find_action('Bilgisayari kilitle') == 'lock_pc'; print('PC kontrol testi OK')"
+          python -m compileall -q model tests scripts
           python -c "from voice import VoiceAssistant, check_voice_dependencies; missing=check_voice_dependencies(); print('Ses modulu import testi:', missing); assert not missing, 'Ses paketleri eksik: ' + ', '.join(missing)"
+          python -c "import desktop; print('Masaustu arayuzu import OK')"
           python -c "import ai_services; print('AI services import OK')"
           python -m unittest discover -s tests -v
       - name: REX EXE olustur
         shell: pwsh
         run: |
-          pyinstaller --noconfirm --clean --onedir --windowed --name REX --icon "assets/rex.ico" --contents-directory "." --add-data "data;data" --add-data "assets;assets" --hidden-import chat --hidden-import pc_control --hidden-import voice --hidden-import web_search --hidden-import ai_services --collect-all bs4 --collect-all requests --collect-all mihu_stt --collect-all sherpa_onnx --collect-all huggingface_hub --collect-all numpy --collect-all soundfile --collect-all sounddevice --collect-all pyttsx3 --collect-all ddgs --collect-all damga --paths model model/desktop.py
+          pyinstaller --noconfirm --clean --onedir --windowed --name REX --icon "assets/rex.ico" --contents-directory "." --add-data "data;data" --add-data "assets;assets" --hidden-import chat --hidden-import pc_control --hidden-import voice --hidden-import web_search --hidden-import ai_services --collect-all bs4 --collect-all requests --collect-all mihu_stt --collect-all sherpa_onnx --collect-all huggingface_hub --collect-all numpy --collect-all soundfile --collect-all sounddevice --collect-all pyttsx3 --collect-all comtypes --hidden-import pyttsx3.drivers.sapi5 --collect-all ddgs --collect-all damga --paths model model/desktop.py
           if (!(Test-Path "dist/REX/REX.exe")) { throw "REX.exe olusturulamadi!" }
           if (!(Test-Path "dist/REX/data/train.txt")) { throw "REX bilgi dosyasi pakete eklenemedi!" }
           Write-Host "REX 3.2 uygulamasi hazir!"
